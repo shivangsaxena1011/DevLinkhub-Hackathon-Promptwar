@@ -11,19 +11,20 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import type { ForecastData } from "@/types";
 
-export default function ComplaintDebtForecast({ data }: { data: any }) {
+export default function ComplaintDebtForecast({ data }: { data: ForecastData | null }) {
   if (!data) return <div className="p-6 text-slate-400">Loading Complaint Debt Predictor...</div>;
 
   const combined = [
-    ...data.history.slice(-20).map((h: any) => ({
+    ...data.history.slice(-20).map((h) => ({
       date: h.date.slice(5),
       actual: h.actual_grievances,
       predicted: null,
       upper_95: null,
       lower_95: null,
     })),
-    ...data.forecast.map((f: any) => ({
+    ...data.forecast.map((f) => ({
       date: f.date.slice(5),
       actual: null,
       predicted: f.predicted_grievances,
@@ -96,13 +97,13 @@ export default function ComplaintDebtForecast({ data }: { data: any }) {
         <div className="mt-4 h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={combined}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" strokeOpacity={0.22} />
               <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
               <YAxis stroke="#64748B" tick={{ fontSize: 11 }} />
-              <Tooltip contentStyle={{ backgroundColor: "#081224", borderColor: "#1E293B" }} />
-              <Area type="monotone" dataKey="upper_95" stroke="none" fill="#14B8A6" fillOpacity={0.14} name="95% Upper" />
-              <Line type="monotone" dataKey="actual" stroke="#94A3B8" strokeWidth={2} dot={false} name="Observed" />
-              <Line type="monotone" dataKey="predicted" stroke="#2DD4BF" strokeWidth={2.5} strokeDasharray="5 5" name="Risk Forecast" />
+              <Tooltip contentStyle={{ backgroundColor: "rgb(var(--navy-900))", borderColor: "rgb(var(--navy-700))", borderRadius: 8 }} />
+              <Area type="monotone" dataKey="upper_95" stroke="none" fill="#14B8A6" fillOpacity={0.14} name="95% Upper" isAnimationActive={false} />
+              <Line type="monotone" dataKey="actual" stroke="#64748B" strokeWidth={2} dot={false} name="Observed" isAnimationActive={false} />
+              <Line type="monotone" dataKey="predicted" stroke="#0F766E" strokeWidth={2.5} strokeDasharray="5 5" name="Risk Forecast" isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -112,7 +113,7 @@ export default function ComplaintDebtForecast({ data }: { data: any }) {
         <div className="panel-card p-5">
           <h4 className="mb-3 text-sm font-semibold text-slate-100">Explainable Feature Attributions</h4>
           <div className="space-y-2.5 text-xs">
-            {data.feature_explanations.map((f: any) => (
+            {data.feature_explanations.map((f) => (
               <div key={f.feature} className="rounded-lg bg-navy-950 p-3">
                 <div className="flex justify-between">
                   <span className="text-slate-200">{f.feature}</span>
@@ -128,7 +129,7 @@ export default function ComplaintDebtForecast({ data }: { data: any }) {
         <div className="panel-card p-5">
           <h4 className="mb-3 text-sm font-semibold text-slate-100">Active Early Warning Signals</h4>
           <div className="space-y-2.5 text-xs">
-            {data.early_warning_signals.map((w: any, i: number) => (
+            {data.early_warning_signals.map((w, i: number) => (
               <div key={i} className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3">
                 <div className="font-semibold text-rose-300">[{w.severity}] {w.signal}</div>
                 <div className="mt-1 text-slate-200">{w.detail}</div>

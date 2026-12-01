@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X, Lock, User, LogIn } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useDialogFocusTrap } from "@/lib/useDialogFocusTrap";
 import type { UserSession } from "@/types";
 
 export const RBAC_ACCOUNTS = [
@@ -46,18 +47,19 @@ interface Props {
 
 export default function LoginModal({ open, onClose, onSuccess }: Props) {
   const [username, setUsername] = useState("collector_bpl");
-  const [password, setPassword] = useState("demo123");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, modalRef, onClose);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    if (!open) {
+      setPassword("");
+      setError("");
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -81,13 +83,14 @@ export default function LoginModal({ open, onClose, onSuccess }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-modal-title"
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-navy-900 p-5 shadow-2xl sm:p-6 animate-tab-enter"
         onClick={(e) => e.stopPropagation()}
       >
@@ -102,7 +105,7 @@ export default function LoginModal({ open, onClose, onSuccess }: Props) {
               <h2 id="login-modal-title" className="text-base font-semibold text-slate-100">
                 Sign In to CIVIC PULSE
               </h2>
-              <p className="text-xs text-slate-400">5-Role RBAC Authentication (Demo password: demo123)</p>
+              <p className="text-xs text-slate-400">5-Role RBAC Authentication</p>
             </div>
           </div>
           <button
@@ -168,17 +171,29 @@ export default function LoginModal({ open, onClose, onSuccess }: Props) {
 
         <div className="mt-5 border-t border-slate-800 pt-4">
           <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Quick-Fill RBAC Demo Roles
+            1-Click Controlled Demo Roles
           </div>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {RBAC_ACCOUNTS.map((acc) => (
               <button
                 key={acc.username}
                 type="button"
-                onClick={() => {
-                  setUsername(acc.username);
-                  setPassword("demo123");
+                disabled={loading}
+                onClick={async () => {
                   setError("");
+                  setLoading(true);
+                  try {
+                    const res = await apiFetch<{ access_token: string; user: UserSession }>("/auth/demo-login", {
+                      method: "POST",
+                      body: JSON.stringify({ username: acc.username }),
+                    });
+                    onSuccess(res.access_token, res.user);
+                    onClose();
+                  } catch (err) {
+                    setError((err as Error).message || "Demo login failed");
+                  } finally {
+                    setLoading(false);
+                  }
                 }}
                 className={`rounded-xl border p-2.5 text-left transition ${
                   username === acc.username

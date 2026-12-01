@@ -87,21 +87,26 @@ def detect_silent_failures(
             "SELECT * FROM locations WHERE (? = 'ALL' OR district_code = ?)",
             (district_code, district_code),
         ).fetchall()
+        g_counts = {
+            r["block_code"]: r["c"]
+            for r in conn.execute("SELECT block_code, COUNT(*) AS c FROM grievances GROUP BY block_code").fetchall()
+        }
+        all_sigs = conn.execute("SELECT id, block_code, signal_type, severity, duration_hours FROM operational_signals").fetchall()
+        all_assets = conn.execute("SELECT id, block_code, name, status, health_score, capacity_utilization FROM infrastructure_assets").fetchall()
+
+        sigs_by_block: Dict[str, List[Dict[str, Any]]] = {}
+        for s in all_sigs:
+            sigs_by_block.setdefault(s["block_code"], []).append(s)
+        assets_by_block: Dict[str, List[Dict[str, Any]]] = {}
+        for a in all_assets:
+            assets_by_block.setdefault(a["block_code"], []).append(a)
 
         findings: List[Dict[str, Any]] = []
         for loc in locs:
             b_code = loc["block_code"]
-            g_count = conn.execute(
-                "SELECT COUNT(*) AS c FROM grievances WHERE block_code = ?", (b_code,)
-            ).fetchone()["c"]
-            sigs = conn.execute(
-                "SELECT id, signal_type, severity, duration_hours FROM operational_signals WHERE block_code = ?",
-                (b_code,),
-            ).fetchall()
-            assets = conn.execute(
-                "SELECT id, name, status, health_score, capacity_utilization FROM infrastructure_assets WHERE block_code = ?",
-                (b_code,),
-            ).fetchall()
+            g_count = g_counts.get(b_code, 0)
+            sigs = sigs_by_block.get(b_code, [])
+            assets = assets_by_block.get(b_code, [])
 
             degraded_assets = [a for a in assets if a["health_score"] < 70 or a["status"] != "operational"]
             high_sev_sigs = [s for s in sigs if s["severity"] >= 0.5]

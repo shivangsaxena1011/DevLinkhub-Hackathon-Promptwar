@@ -117,10 +117,16 @@ def get_current_user(
             detail="Authentication required. Sign in via /api/v1/auth/login.",
         )
     payload = decode_access_token(credentials.credentials)
+    sub = payload.get("sub")
+    if not isinstance(sub, str) or not sub:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token: missing subject.",
+        )
     role = payload.get("role", "analyst")
     return {
-        "username": payload["sub"],
-        "full_name": payload.get("full_name", payload["sub"]),
+        "username": sub,
+        "full_name": payload.get("full_name", sub),
         "role": role,
         "department_code": payload.get("department_code"),
         "district_code": payload.get("district_code"),

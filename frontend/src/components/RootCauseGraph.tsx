@@ -38,10 +38,10 @@ export default function RootCauseGraph({ data, token, onRefresh }: Props) {
     },
   }));
 
-  const rfEdges = data.graph.edges.map((e: any) => ({
+  const rfEdges = data.graph.edges.map((e) => ({
     ...e,
-    labelStyle: { fill: "#CBD5E1", fontSize: 10, fontWeight: 500 },
-    labelBgStyle: { fill: "#070D19", fillOpacity: 0.92 },
+    labelStyle: { fontSize: 10, fontWeight: 500 },
+    labelBgStyle: { fill: "rgb(var(--navy-900))", fillOpacity: 0.92 },
     labelBgPadding: [4, 2] as [number, number],
   }));
 
@@ -82,14 +82,14 @@ export default function RootCauseGraph({ data, token, onRefresh }: Props) {
           </div>
           <span className="badge-synthetic">REACT FLOW GRAPH</span>
         </div>
-        <div className="h-80 w-full overflow-hidden rounded-lg border border-slate-800 bg-navy-950">
+        <div className="h-80 w-full overflow-hidden rounded-lg border border-slate-200 bg-navy-950 dark:border-slate-800">
           <ReactFlow nodes={rfNodes} edges={rfEdges} fitView>
-            <Background color="#1E293B" gap={18} />
+            <Background color="#94A3B8" gap={18} />
             <Controls />
             <MiniMap
-              style={{ backgroundColor: "#070D19", border: "1px solid #1E293B" }}
-              nodeColor="#14B8A6"
-              maskColor="rgba(5,11,22,0.8)"
+              style={{ backgroundColor: "rgb(var(--navy-900))", border: "1px solid rgb(var(--navy-700))" }}
+              nodeColor="#0F766E"
+              maskColor="rgba(15,23,42,0.15)"
             />
           </ReactFlow>
         </div>
@@ -115,7 +115,7 @@ export default function RootCauseGraph({ data, token, onRefresh }: Props) {
             </div>
             <p className="mt-2 text-xs text-slate-300">{h.description}</p>
             <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-200">{h.causal_status}</span>
+              <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{h.causal_status}</span>
               <span className="rounded bg-navy-800 px-2 py-0.5 text-tealpulse-300">Officer Status: {h.officer_status.toUpperCase()}</span>
             </div>
 

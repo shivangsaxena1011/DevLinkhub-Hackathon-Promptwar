@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Mic, BellRing, CheckCircle2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import type { BroadcastAlertItem, VoiceSignalItem } from "@/types";
 
 export default function JanSignalAlerts({
   districtCode,
@@ -17,30 +18,41 @@ export default function JanSignalAlerts({
   token: string | null;
   onUpdated: () => void;
 }) {
-  const [alerts, setAlerts] = useState<any[]>([]);
-  const [voices, setVoices] = useState<any[]>([]);
+  const [alerts, setAlerts] = useState<BroadcastAlertItem[]>([]);
+  const [voices, setVoices] = useState<VoiceSignalItem[]>([]);
   const [transcript, setTranscript] = useState("कोलार रोड सेक्टर बी में नल में पानी कम आ रहा है, संपर्क 9826011223");
   const [lang, setLang] = useState("hi");
   const [consent, setConsent] = useState(true);
   const [msg, setMsg] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [a, v] = await Promise.all([
-      apiFetch<any>(`/alerts?district_code=${districtCode}`),
-      apiFetch<any>(`/jan-signal/voice?district_code=${districtCode}`),
+      apiFetch<{ alerts?: BroadcastAlertItem[] }>(`/alerts?district_code=${districtCode}`),
+      apiFetch<{ signals?: VoiceSignalItem[] }>(`/jan-signal/voice?district_code=${districtCode}`),
     ]);
-    setAlerts(a.alerts || []);
-    setVoices(v.signals || []);
-  };
+    return { alerts: a.alerts || [], signals: v.signals || [] };
+  }, [districtCode]);
 
   useEffect(() => {
-    loadData().catch(console.error);
-  }, [districtCode]);
+    let active = true;
+    loadData()
+      .then(({ alerts: nextAlerts, signals }) => {
+        if (!active) return;
+        setAlerts(nextAlerts);
+        setVoices(signals);
+      })
+      .catch((e) => {
+        if (active) setMsg((e as Error).message || "Failed to load alerts & voice signals");
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadData]);
 
   async function submitVoice() {
     setMsg("");
     try {
-      const res: any = await apiFetch("/jan-signal/voice", {
+      const res = await apiFetch<VoiceSignalItem>("/jan-signal/voice", {
         method: "POST",
         body: JSON.stringify({
           district_code: districtCode === "ALL" ? "BPL" : districtCode,
@@ -53,7 +65,9 @@ export default function JanSignalAlerts({
         }),
       });
       setMsg(`Voice signal ${res.id} ingested & anonymized (${res.pii_tokens_redacted} PII tokens scrubbed).`);
-      loadData();
+      const next = await loadData();
+      setAlerts(next.alerts);
+      setVoices(next.signals);
       onUpdated();
     } catch (e) {
       setMsg((e as Error).message);
@@ -65,7 +79,9 @@ export default function JanSignalAlerts({
     try {
       await apiFetch(`/alerts/${id}/update`, { method: "POST", body: JSON.stringify({ status }) }, token);
       setMsg(`Alert ${id} marked ${status}.`);
-      loadData();
+      const next = await loadData();
+      setAlerts(next.alerts);
+      setVoices(next.signals);
       onUpdated();
     } catch (e) {
       setMsg(`Alert update requires Officer/Engineer sign-in: ${(e as Error).message}`);

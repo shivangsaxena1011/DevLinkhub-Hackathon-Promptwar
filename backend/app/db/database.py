@@ -15,7 +15,6 @@ def _dict_factory(cursor: sqlite3.Cursor, row: tuple) -> Dict[str, Any]:
 def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path or SQLITE_PATH, check_same_thread=False)
     conn.row_factory = _dict_factory
-    conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
 
@@ -34,8 +33,9 @@ def db_session(db_path: Optional[str] = None) -> Generator[sqlite3.Connection, N
 
 
 def init_db(db_path: Optional[str] = None) -> None:
-    """Initialize all CIVIC PULSE tables in SQLite (mirrors schema_postgis.sql)."""
+    """Initialize all CIVIC PULSE tables and indexes in SQLite."""
     with db_session(db_path) as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -324,6 +324,13 @@ def init_db(db_path: Optional[str] = None) -> None:
                 validated_by TEXT,
                 created_at TEXT NOT NULL
             );
+
+            CREATE INDEX IF NOT EXISTS idx_grievances_block_dept ON grievances(block_code, department_code, submitted_at);
+            CREATE INDEX IF NOT EXISTS idx_grievances_dist_dept ON grievances(district_code, department_code);
+            CREATE INDEX IF NOT EXISTS idx_signals_block_date ON operational_signals(block_code, recorded_at);
+            CREATE INDEX IF NOT EXISTS idx_signals_dist_dept ON operational_signals(district_code, department_code);
+            CREATE INDEX IF NOT EXISTS idx_assets_dist_block ON infrastructure_assets(district_code, block_code);
+            CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp);
             """
         )
 

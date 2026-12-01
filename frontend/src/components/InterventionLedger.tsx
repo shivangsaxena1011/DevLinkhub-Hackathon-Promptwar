@@ -2,9 +2,10 @@
 
 import React, { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import type { InterventionItem } from "@/types";
 
 interface Props {
-  items: any[];
+  items: InterventionItem[];
   token: string | null;
   onRefresh: () => void;
 }
@@ -33,7 +34,7 @@ export default function InterventionLedger({ items, token, onRefresh }: Props) {
   async function observe(id: string, mode: "simulated_success" | "simulated_no_impact") {
     setMsg("");
     try {
-      const res: any = await apiFetch(
+      const res = await apiFetch<{ outcome_verdict: string }>(
         `/ledger/interventions/${id}/observe`,
         {
           method: "POST",
@@ -106,6 +107,7 @@ export default function InterventionLedger({ items, token, onRefresh }: Props) {
           <div className="mt-4 flex flex-wrap gap-2">
             {it.status === "proposed" && (
               <button
+                type="button"
                 onClick={() => approve(it.id)}
                 className="rounded-lg bg-tealpulse-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-tealpulse-500"
               >
@@ -115,12 +117,14 @@ export default function InterventionLedger({ items, token, onRefresh }: Props) {
             {it.status === "approved" && (
               <>
                 <button
+                  type="button"
                   onClick={() => observe(it.id, "simulated_success")}
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                 >
                   Ingest Post-Observation (Improved Outcome Demo)
                 </button>
                 <button
+                  type="button"
                   onClick={() => observe(it.id, "simulated_no_impact")}
                   className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
                 >

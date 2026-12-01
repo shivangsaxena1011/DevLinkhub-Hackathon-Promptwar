@@ -21,6 +21,20 @@ function Recenter({ lat, lon }: { lat: number; lon: number }) {
   const map = useMap();
   useEffect(() => {
     map.setView([lat, lon], 12);
+    const invalidate = () => map.invalidateSize();
+    const t = setTimeout(invalidate, 180);
+    window.addEventListener("resize", invalidate);
+    const container = map.getContainer();
+    const observer =
+      typeof ResizeObserver !== "undefined" && container ? new ResizeObserver(invalidate) : null;
+    if (observer && container) {
+      observer.observe(container);
+    }
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("resize", invalidate);
+      observer?.disconnect();
+    };
   }, [lat, lon, map]);
   return null;
 }

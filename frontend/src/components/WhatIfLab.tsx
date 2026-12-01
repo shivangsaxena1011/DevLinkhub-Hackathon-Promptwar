@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -36,6 +36,11 @@ export default function WhatIfLab({
   const [customResult, setCustomResult] = useState<WhatIfResult | null>(null);
   const [msg, setMsg] = useState("");
 
+  useEffect(() => {
+    setCustomResult(null);
+    setMsg("");
+  }, [districtCode, blockCode, departmentCode]);
+
   async function runScenario(save: boolean) {
     setMsg("");
     try {
@@ -65,7 +70,7 @@ export default function WhatIfLab({
   async function promoteToLedger() {
     if (!customResult?.saved) return;
     try {
-      const created: any = await apiFetch(
+      const created = await apiFetch<{ id: string }>(
         `/what-if/scenarios/${customResult.id}/promote`,
         {
           method: "POST",
@@ -226,13 +231,13 @@ export default function WhatIfLab({
           <div className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={activeChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" strokeOpacity={0.22} />
                 <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
                 <YAxis stroke="#64748B" tick={{ fontSize: 11 }} />
-                <Tooltip contentStyle={{ backgroundColor: "#081224", borderColor: "#1E293B" }} />
-                <Line type="monotone" dataKey="baseline_grievances" stroke="#F43F5E" strokeWidth={2} name="Baseline (No Action)" isAnimationActive={false} />
-                <Line type="monotone" dataKey="scenario_p50" stroke="#2DD4BF" strokeWidth={2.5} name="Counterfactual P50" isAnimationActive={false} />
-                <Line type="monotone" dataKey="scenario_p90" stroke="#94A3B8" strokeDasharray="4 4" name="Conservative P90" isAnimationActive={false} />
+                <Tooltip contentStyle={{ backgroundColor: "rgb(var(--navy-900))", borderColor: "rgb(var(--navy-700))", borderRadius: 8 }} />
+                <Line type="monotone" dataKey="baseline_grievances" stroke="#E11D48" strokeWidth={2} name="Baseline (No Action)" isAnimationActive={false} />
+                <Line type="monotone" dataKey="scenario_p50" stroke="#0F766E" strokeWidth={2.5} name="Counterfactual P50" isAnimationActive={false} />
+                <Line type="monotone" dataKey="scenario_p90" stroke="#64748B" strokeDasharray="4 4" name="Conservative P90" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -250,11 +255,11 @@ export default function WhatIfLab({
                   {customResult.risks.map((r, i) => <li key={i}>{r}</li>)}
                 </ul>
               </div>
-              {(customResult as any).citizen_sms_preview && (
+              {customResult.citizen_sms_preview && (
                 <div className="rounded-xl border border-tealpulse-500/30 bg-tealpulse-500/5 p-3 sm:col-span-2">
                   <div className="font-semibold text-tealpulse-300">Bilingual Citizen SMS / WhatsApp Advisory Preview</div>
-                  <p className="mt-1 text-slate-200">{(customResult as any).citizen_sms_preview.hi}</p>
-                  <p className="mt-1 text-slate-400">{(customResult as any).citizen_sms_preview.en}</p>
+                  <p className="mt-1 text-slate-200">{customResult.citizen_sms_preview.hi}</p>
+                  <p className="mt-1 text-slate-400">{customResult.citizen_sms_preview.en}</p>
                 </div>
               )}
             </div>

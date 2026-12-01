@@ -8,6 +8,7 @@ assumptions and risks, saves scenarios, and promotes selected interventions to t
 Intervention Impact Ledger (always requiring human approval).
 """
 
+import hashlib
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -141,7 +142,8 @@ def run_what_if_simulation(
     baseline_total = float(np.sum(baseline_vals))
 
     # 250-run Monte Carlo counterfactual simulation over efficacy & ramp uncertainty
-    rng = np.random.default_rng(abs(hash(f"{block_code}:{intervention_type}:{horizon_days}:{intensity}")) % (2**32))
+    seed_bytes = hashlib.sha256(f"{block_code}:{intervention_type}:{horizon_days}:{intensity}".encode("utf-8")).digest()
+    rng = np.random.default_rng(int.from_bytes(seed_bytes[:4], "big"))
     n_runs = 250
     eff_samples = np.clip(
         rng.normal(spec["base_efficacy_mean"] * min(1.2, 0.7 + 0.3 * intensity), spec["base_efficacy_std"], size=n_runs),
@@ -351,9 +353,10 @@ def promote_scenario_to_ledger(
             (scn["block_code"],),
         ).fetchone()
 
-        cnt = max(1, pre_g["cnt"] or 0)
+        raw_cnt = int(pre_g["cnt"] or 0)
+        cnt = max(1, raw_cnt)
         pre_metrics = {
-            "avg_daily_grievances": round(cnt / 45.0, 2),
+            "avg_daily_grievances": round(raw_cnt / 45.0, 2),
             "repeat_rate_pct": round(100.0 * (pre_g["rep"] or 0) / cnt, 1),
             "sla_breach_pct": round(100.0 * (pre_g["sla"] or 0) / cnt, 1),
             "avg_outage_hours": round(float(pre_s["avg_hrs"] or 0.0), 2),
@@ -369,12 +372,17 @@ def promote_scenario_to_ledger(
                 """,
                 (control_block, scn["department_code"]),
             ).fetchone()
-            ccnt = max(1, cg["cnt"] or 0)
+            cs = conn.execute(
+                "SELECT AVG(duration_hours) AS avg_hrs FROM operational_signals WHERE block_code = ?",
+                (control_block,),
+            ).fetchone()
+            raw_ccnt = int(cg["cnt"] or 0)
+            ccnt = max(1, raw_ccnt)
             ctrl_pre_metrics = {
-                "avg_daily_grievances": round(ccnt / 45.0, 2),
+                "avg_daily_grievances": round(raw_ccnt / 45.0, 2),
                 "repeat_rate_pct": round(100.0 * (cg["rep"] or 0) / ccnt, 1),
                 "sla_breach_pct": round(100.0 * (cg["sla"] or 0) / ccnt, 1),
-                "avg_outage_hours": 0.4,
+                "avg_outage_hours": round(float(cs["avg_hrs"] or 0.0), 2),
             }
 
         int_id = f"INT-{scn['district_code']}-{uuid.uuid4().hex[:5].upper()}"

@@ -2,6 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import type {
+  PolicyRealityResponse,
+  PolicySimulationResult,
+  ResourceAllocationPlan,
+} from "@/types";
 
 export default function ResourcePolicyLab({
   districtCode,
@@ -15,43 +20,73 @@ export default function ResourcePolicyLab({
   const [budget, setBudget] = useState(1500000);
   const [techs, setTechs] = useState(12);
   const [strategy, setStrategy] = useState("risk_first");
-  const [plan, setPlan] = useState<any>(null);
+  const [plan, setPlan] = useState<ResourceAllocationPlan | null>(null);
   const [planMsg, setPlanMsg] = useState("");
 
   const [newSla, setNewSla] = useState(5);
   const [staffPct, setStaffPct] = useState(15);
   const [budgetPct, setBudgetPct] = useState(10);
-  const [policySim, setPolicySim] = useState<any>(null);
-  const [reality, setReality] = useState<any>(null);
+  const [policySim, setPolicySim] = useState<PolicySimulationResult | null>(null);
+  const [reality, setReality] = useState<PolicyRealityResponse | null>(null);
 
   useEffect(() => {
-    apiFetch("/resources/allocate", {
-      method: "POST",
-      body: JSON.stringify({ district_code: "ALL", department_code: "ALL", budget_limit_inr: budget, technician_pool: techs, strategy }),
-    })
-      .then(setPlan)
-      .catch(console.error);
+    let active = true;
+    const t = setTimeout(() => {
+      apiFetch<ResourceAllocationPlan>("/resources/allocate", {
+        method: "POST",
+        body: JSON.stringify({ district_code: "ALL", department_code: "ALL", budget_limit_inr: budget, technician_pool: techs, strategy }),
+      })
+        .then((res) => {
+          if (active) setPlan(res);
+        })
+        .catch((e) => {
+          if (active) setPlanMsg((e as Error).message || "Failed to compute resource allocation");
+        });
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
   }, [budget, techs, strategy]);
 
   useEffect(() => {
-    apiFetch("/policy/simulate", {
-      method: "POST",
-      body: JSON.stringify({ department_code: departmentCode === "ALL" ? "PHE" : departmentCode, new_sla_days: newSla, staffing_change_pct: staffPct, budget_change_pct: budgetPct }),
-    })
-      .then(setPolicySim)
-      .catch(console.error);
+    let active = true;
+    const t = setTimeout(() => {
+      apiFetch<PolicySimulationResult>("/policy/simulate", {
+        method: "POST",
+        body: JSON.stringify({ department_code: departmentCode === "ALL" ? "PHE" : departmentCode, new_sla_days: newSla, staffing_change_pct: staffPct, budget_change_pct: budgetPct }),
+      })
+        .then((res) => {
+          if (active) setPolicySim(res);
+        })
+        .catch((e) => {
+          if (active) setPlanMsg((e as Error).message || "Failed to simulate policy impact");
+        });
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
   }, [departmentCode, newSla, staffPct, budgetPct]);
 
   useEffect(() => {
-    apiFetch(`/policy/reality-check?department_code=${departmentCode}`)
-      .then(setReality)
-      .catch(console.error);
+    let active = true;
+    apiFetch<PolicyRealityResponse>(`/policy/reality-check?department_code=${departmentCode}`)
+      .then((res) => {
+        if (active) setReality(res);
+      })
+      .catch((e) => {
+        if (active) setPlanMsg((e as Error).message || "Failed to load policy compliance check");
+      });
+    return () => {
+      active = false;
+    };
   }, [departmentCode]);
 
   async function approvePlan() {
     setPlanMsg("");
     try {
-      const res: any = await apiFetch(
+      const res = await apiFetch<{ id: string }>(
         "/resources/approve",
         {
           method: "POST",
@@ -106,11 +141,11 @@ export default function ResourcePolicyLab({
 
         {plan && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {plan.allocations.map((a: any) => (
+            {plan.allocations.map((a) => (
               <div key={a.block_code} className={`rounded-xl border p-3.5 text-xs ${a.funded ? "border-tealpulse-500/40 bg-navy-950" : "border-slate-800 bg-navy-950/40 opacity-65"}`}>
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-100">{a.block_name} ({a.district_code})</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${a.funded ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-400"}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${a.funded ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}`}>
                     {a.funded ? "FUNDED" : "DEFERRED"}
                   </span>
                 </div>
@@ -162,7 +197,7 @@ export default function ResourcePolicyLab({
         <div className="panel-card p-4 sm:p-5">
           <h3 className="mb-3 text-sm font-semibold text-slate-100 sm:text-base">Policy-to-Ground Reality Checker</h3>
           <div className="space-y-2.5 text-xs">
-            {reality?.compliance_reports?.map((r: any) => (
+            {reality?.compliance_reports?.map((r) => (
               <div key={r.standard_id} className="rounded-xl border border-slate-800 bg-navy-950 p-3">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-100">{r.department_code} · Target {r.official_sla_days}d</span>

@@ -295,13 +295,14 @@ class TestCivicPulsePlatform(unittest.TestCase):
     def test_15_demo_signup_and_rbac_session(self) -> None:
         r_dup = self.client.post(
             "/api/v1/auth/signup",
-            json={"username": "collector_bpl", "full_name": "Dup", "password": "password123", "role": "analyst"},
+            json={"username": "collector_bpl", "full_name": "Dup", "password": "password123"},
         )
         self.assertEqual(r_dup.status_code, 409)
 
+        # Even if a client attempts to pass role='collector', server must enforce 'analyst'
         r_new = self.client.post(
             "/api/v1/auth/signup",
-            json={"username": "demo_judge_01", "full_name": "Hackathon Judge", "password": "password123", "role": "analyst", "district_code": "BPL"},
+            json={"username": "demo_judge_01", "full_name": "Hackathon Judge", "password": "password123", "role": "collector", "district_code": "BPL"},
         )
         self.assertEqual(r_new.status_code, 200)
         data = r_new.json()
@@ -314,6 +315,80 @@ class TestCivicPulsePlatform(unittest.TestCase):
             headers=hdr,
         )
         self.assertEqual(r_forbid.status_code, 403)
+        # Invalid JWT is rejected with 401
+        r_bad_jwt = self.client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid.jwt.token"})
+        self.assertEqual(r_bad_jwt.status_code, 401)
+        # Controlled demo-login works for valid demo accounts and rejects unknown ones
+        r_demo = self.client.post("/api/v1/auth/demo-login", json={"username": "phe_officer"})
+        self.assertEqual(r_demo.status_code, 200)
+        self.assertEqual(r_demo.json()["user"]["role"], "dept_officer")
+        r_demo_bad = self.client.post("/api/v1/auth/demo-login", json={"username": "not_a_demo_user"})
+        self.assertEqual(r_demo_bad.status_code, 404)
+        # Provenance must not expose password hints
+        r_prov = self.client.get("/api/v1/system/provenance")
+        self.assertEqual(r_prov.status_code, 200)
+        self.assertNotIn("password_hint", str(r_prov.json()))
+
+    def test_16_bug_fixes_validation_and_rbac(self) -> None:
+        # 1. Whitespace search returns empty lists rather than matching all rows
+        r_ws = self.client.get("/api/v1/command/search", params={"q": "  "})
+        self.assertEqual(r_ws.status_code, 200)
+        self.assertEqual(r_ws.json()["grievances"], [])
+        self.assertEqual(r_ws.json()["assets"], [])
+
+        # 2. Civic memory empty match returns []
+        r_mem_empty = self.client.get("/api/v1/civic-memory?q=nonexistent_xyz_token")
+        self.assertEqual(r_mem_empty.status_code, 200)
+        self.assertEqual(r_mem_empty.json()["memories"], [])
+
+        # 3. field_engineer cannot save what-if scenarios (403 RBAC check)
+        eng_hdr = self._login("field_eng_klr")
+        r_save_forbid = self.client.post(
+            "/api/v1/what-if/simulate",
+            json={
+                "district_code": "BPL",
+                "block_code": "BPL-KLR",
+                "department_code": "PHE",
+                "intervention_type": "combined_intervention",
+                "horizon_days": 14,
+                "save_scenario": True,
+            },
+            headers=eng_hdr,
+        )
+        self.assertEqual(r_save_forbid.status_code, 403)
+
+        # 4. CSV operational_signals short/invalid rows are rejected per-row cleanly without crashing 500
+        collector_hdr = self._login("collector_bpl")
+        sig_csv = (
+            "recorded_at,district_code,block_code,department_code,signal_type,severity,duration_hours,metric_value,summary\n"
+            "2026-12-01T08:00:00+00:00,BPL,BPL-KLR,PHE,pump_downtime,0.75,2.5,14.2,Valid row\n"
+            "bad-date,BPL,BPL-KLR,PHE,pump_downtime,0.5,1.0,10,Bad date row\n"
+            "2026-12-01T09:00:00+00:00,BPL,BPL-KLR,PHE,pump_downtime,0.5,1.0,NOT_A_NUM,Bad metric row\n"
+            "2026-12-01T09:30:00+00:00,BPL,BPL-KLR,PHE,pump_downtime\n"
+        )
+        r_sig_csv = self.client.post(
+            "/api/v1/ingestion/csv",
+            json={"dataset_type": "operational_signals", "csv_content": sig_csv, "provenance_label": "BUG_FIX_TEST"},
+            headers=collector_hdr,
+        )
+        self.assertEqual(r_sig_csv.status_code, 200)
+        self.assertEqual(r_sig_csv.json()["rows_inserted"], 2)
+        self.assertEqual(r_sig_csv.json()["rows_rejected"], 2)
+
+        # 5. Audit logs mask IP for unauthenticated callers and reject re-approving verified interventions
+        r_aud_anon = self.client.get("/api/v1/audit/logs?limit=5")
+        self.assertEqual(r_aud_anon.status_code, 200)
+        self.assertTrue(all(item["ip_address"] == "redacted" for item in r_aud_anon.json()))
+
+        interventions = self.client.get("/api/v1/ledger/interventions").json()
+        verified_item = next((it for it in interventions if it["status"] == "verified"), None)
+        if verified_item:
+            r_reapprove = self.client.post(
+                f"/api/v1/ledger/interventions/{verified_item['id']}/approve",
+                json={"approve": False, "notes": "Should be rejected cleanly"},
+                headers=collector_hdr,
+            )
+            self.assertEqual(r_reapprove.status_code, 400)
 
 
 if __name__ == "__main__":

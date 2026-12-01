@@ -1,19 +1,31 @@
 import os
-import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = Path("/tmp/civic_pulse_data") if os.getenv("VERCEL") else (BASE_DIR / "data")
+IS_SERVERLESS = bool(os.getenv("VERCEL"))
+DATA_DIR = Path("/tmp/civic_pulse_data") if IS_SERVERLESS else (BASE_DIR / "data")
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 APP_NAME = "CIVIC PULSE"
 APP_VERSION = "1.0.0"
 TAGLINE = "Don't just resolve complaints. Eliminate the reasons they happen."
 
-# Environment-driven secrets (generate ephemeral secret in cloud if env var is omitted)
-_DEFAULT_DEV_SECRET = secrets.token_hex(32) if os.getenv("VERCEL") else "civic-pulse-local-dev-secret-2026"
-JWT_SECRET = os.getenv("CIVIC_PULSE_JWT_SECRET", _DEFAULT_DEV_SECRET)
+# Environment-driven secrets: fail fast in production if CIVIC_PULSE_JWT_SECRET is missing
+_env_jwt = os.getenv("CIVIC_PULSE_JWT_SECRET")
+if IS_SERVERLESS and not _env_jwt:
+    raise RuntimeError("CIVIC_PULSE_JWT_SECRET environment variable must be configured in production.")
+JWT_SECRET = _env_jwt or "civic-pulse-local-dev-secret-2026"
 JWT_EXPIRY_HOURS = int(os.getenv("CIVIC_PULSE_JWT_EXPIRY_HOURS", "12"))
+
+# Demo-mode controls (disable controlled 1-click demo login in strict production)
+DEMO_MODE_ENABLED = os.getenv("CIVIC_PULSE_DEMO_MODE", "1") == "1"
+
+# Restricted CORS origins (override via ALLOWED_ORIGINS comma-separated env var)
+_raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "https://devlinkhub-hackathon-promptwar.vercel.app,http://localhost:3000,http://127.0.0.1:3000",
+)
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 
 # Database configuration: defaults to zero-setup local SQLite; supports PostgreSQL+PostGIS via DATABASE_URL
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DATA_DIR / 'civic_pulse.db'}")

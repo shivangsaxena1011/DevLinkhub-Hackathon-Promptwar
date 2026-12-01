@@ -1,11 +1,13 @@
 """CIVIC PULSE REST API v1 — All 7 Core Intelligence Modules + Auth, CSV Import, and Audit Log."""
 
+import time
+from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
-from app.core.config import APP_NAME, APP_VERSION, GOVERNANCE_POLICIES, PROVENANCE_NOTICE
+from app.core.config import APP_NAME, APP_VERSION, DEMO_MODE_ENABLED, GOVERNANCE_POLICIES, IS_SERVERLESS, PROVENANCE_NOTICE
 from app.core.security import (
     ROLE_PERMISSIONS,
     create_access_token,
@@ -66,6 +68,27 @@ from app.services.simulator import (
 )
 
 router = APIRouter(prefix="/api/v1")
+
+# Lightweight sliding-window rate limiter for auth & ingestion endpoints
+_RATE_BUCKETS: Dict[str, List[float]] = defaultdict(list)
+DEMO_USERNAMES = {"collector_bpl", "phe_officer", "field_eng_klr", "policy_analyst", "gov_auditor"}
+
+
+def _enforce_rate_limit(request: Request, bucket: str, max_requests: int = 60, window_sec: int = 60) -> None:
+    ip = get_client_ip(request)
+    if ip == "testclient":
+        return
+    now = time.time()
+    if len(_RATE_BUCKETS) > 1000:
+        stale_keys = [k for k, ts in _RATE_BUCKETS.items() if not ts or (now - ts[-1]) >= window_sec]
+        for k in stale_keys:
+            _RATE_BUCKETS.pop(k, None)
+    key = f"{bucket}:{ip}"
+    recent = [t for t in _RATE_BUCKETS[key] if now - t < window_sec]
+    if len(recent) >= max_requests:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many requests; please retry shortly.")
+    recent.append(now)
+    _RATE_BUCKETS[key] = recent
 
 
 # ---------- Pydantic Request Models ----------
@@ -133,6 +156,7 @@ class CsvImportRequest(BaseModel):
 
 @router.post("/auth/login", tags=["Auth"])
 def login(body: LoginRequest, request: Request) -> Dict[str, Any]:
+    _enforce_rate_limit(request, "auth_login", max_requests=30, window_sec=60)
     with db_session() as conn:
         user = conn.execute("SELECT * FROM users WHERE username = ? AND is_active = 1", (body.username,)).fetchone()
         if not user or not verify_password(body.password, user["password_hash"]):
@@ -171,6 +195,56 @@ def login(body: LoginRequest, request: Request) -> Dict[str, Any]:
     }
 
 
+class DemoRoleLoginRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=32)
+
+
+@router.post("/auth/demo-login", tags=["Auth"])
+def demo_role_login(body: DemoRoleLoginRequest, request: Request) -> Dict[str, Any]:
+    """Controlled demo-role sign-in (only active when CIVIC_PULSE_DEMO_MODE=1; zero passwords in client JS)."""
+    if not DEMO_MODE_ENABLED:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Demo quick-login is disabled.")
+    _enforce_rate_limit(request, "auth_demo_login", max_requests=40, window_sec=60)
+    if body.username not in DEMO_USERNAMES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown demo account")
+
+    with db_session() as conn:
+        user = conn.execute("SELECT * FROM users WHERE username = ? AND is_active = 1", (body.username,)).fetchone()
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Demo account inactive")
+        token = create_access_token(
+            {
+                "sub": user["username"],
+                "full_name": user["full_name"],
+                "role": user["role"],
+                "department_code": user["department_code"],
+                "district_code": user["district_code"],
+            }
+        )
+        log_audit(
+            conn,
+            actor_username=user["username"],
+            actor_role=user["role"],
+            action="DEMO_ROLE_LOGIN",
+            resource_type="auth",
+            resource_id=user["username"],
+            details={"district_code": user["district_code"]},
+            ip_address=get_client_ip(request),
+        )
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "username": user["username"],
+            "full_name": user["full_name"],
+            "role": user["role"],
+            "department_code": user["department_code"],
+            "district_code": user["district_code"],
+            "permissions": ROLE_PERMISSIONS.get(user["role"], []),
+        },
+    }
+
+
 @router.get("/auth/me", tags=["Auth"])
 def get_me(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
     return user
@@ -180,15 +254,17 @@ class DemoSignupRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=32, pattern="^[a-zA-Z0-9_]+$")
     full_name: str = Field(..., min_length=2, max_length=80)
     password: str = Field(..., min_length=6, max_length=64)
-    role: str = Field("analyst", pattern="^(collector|dept_officer|field_engineer|analyst|auditor)$")
     department_code: Optional[str] = "PHE"
     district_code: Optional[str] = "BPL"
 
 
 @router.post("/auth/signup", tags=["Auth"])
 def demo_signup(body: DemoSignupRequest, request: Request) -> Dict[str, Any]:
+    """Public demo signup always assigns the low-privilege 'analyst' role server-side."""
     from datetime import datetime, timezone
 
+    _enforce_rate_limit(request, "auth_signup", max_requests=15, window_sec=60)
+    assigned_role = "analyst"
     with db_session() as conn:
         existing = conn.execute("SELECT id FROM users WHERE username = ?", (body.username,)).fetchone()
         if existing:
@@ -201,13 +277,13 @@ def demo_signup(body: DemoSignupRequest, request: Request) -> Dict[str, Any]:
             INSERT INTO users (username, full_name, role, department_code, district_code, password_hash, is_active, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 1, ?)
             """,
-            (body.username, body.full_name, body.role, body.department_code, body.district_code, pw_hash, now_iso),
+            (body.username, body.full_name, assigned_role, body.department_code, body.district_code, pw_hash, now_iso),
         )
         token = create_access_token(
             {
                 "sub": body.username,
                 "full_name": body.full_name,
-                "role": body.role,
+                "role": assigned_role,
                 "department_code": body.department_code,
                 "district_code": body.district_code,
             }
@@ -215,11 +291,11 @@ def demo_signup(body: DemoSignupRequest, request: Request) -> Dict[str, Any]:
         log_audit(
             conn,
             actor_username=body.username,
-            actor_role=body.role,
+            actor_role=assigned_role,
             action="DEMO_USER_SIGNUP",
             resource_type="auth",
             resource_id=body.username,
-            details={"role": body.role, "district_code": body.district_code},
+            details={"role": assigned_role, "district_code": body.district_code},
             ip_address=get_client_ip(request),
         )
     return {
@@ -228,10 +304,10 @@ def demo_signup(body: DemoSignupRequest, request: Request) -> Dict[str, Any]:
         "user": {
             "username": body.username,
             "full_name": body.full_name,
-            "role": body.role,
+            "role": assigned_role,
             "department_code": body.department_code,
             "district_code": body.district_code,
-            "permissions": ROLE_PERMISSIONS.get(body.role, []),
+            "permissions": ROLE_PERMISSIONS.get(assigned_role, []),
         },
     }
 
@@ -244,12 +320,19 @@ def system_provenance() -> Dict[str, Any]:
         "provenance_notice": PROVENANCE_NOTICE,
         "governance_policies": GOVERNANCE_POLICIES,
         "is_official_government_system": False,
+        "persistence_mode": "SQLITE_EPHEMERAL_SERVERLESS" if IS_SERVERLESS else "SQLITE_LOCAL_WAL",
+        "persistence_note": (
+            "Serverless demo uses ephemeral /tmp SQLite seeded deterministically on cold start; "
+            "mutations do not persist across container recycling."
+            if IS_SERVERLESS
+            else "Local SQLite WAL persistence active."
+        ),
         "demo_accounts": [
-            {"username": "collector_bpl", "role": "collector", "password_hint": "demo123"},
-            {"username": "phe_officer", "role": "dept_officer", "password_hint": "demo123"},
-            {"username": "field_eng_klr", "role": "field_engineer", "password_hint": "demo123"},
-            {"username": "policy_analyst", "role": "analyst", "password_hint": "demo123"},
-            {"username": "gov_auditor", "role": "auditor", "password_hint": "demo123"},
+            {"username": "collector_bpl", "role": "collector"},
+            {"username": "phe_officer", "role": "dept_officer"},
+            {"username": "field_eng_klr", "role": "field_engineer"},
+            {"username": "policy_analyst", "role": "analyst"},
+            {"username": "gov_auditor", "role": "auditor"},
         ],
     }
 
@@ -293,6 +376,7 @@ def import_csv(
     request: Request,
     user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer"])),
 ) -> Dict[str, Any]:
+    _enforce_rate_limit(request, "ingestion", max_requests=20, window_sec=60)
     try:
         return ingest_csv_data(
             dataset_type=body.dataset_type,
@@ -413,11 +497,17 @@ def what_if_simulate(
     request: Request,
     user: Dict[str, Any] = Depends(get_optional_user),
 ) -> Dict[str, Any]:
-    if body.save_scenario and user["username"] == "demo_viewer":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sign in as an authorized officer or analyst to save scenarios.",
-        )
+    if body.save_scenario:
+        if user["username"] == "demo_viewer":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sign in as an authorized officer or analyst to save scenarios.",
+            )
+        if "simulate:what_if" not in user.get("permissions", []):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your role does not have permission to save What-If scenarios.",
+            )
     try:
         return run_what_if_simulation(
             district_code=body.district_code,
@@ -507,6 +597,8 @@ def ledger_approve(
         )
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.post("/ledger/interventions/{intervention_id}/observe", tags=["Intervention Impact Ledger"])
@@ -555,11 +647,15 @@ def ledger_feedback(
 @router.get("/audit/logs", tags=["Governance"])
 def audit_logs(
     limit: int = Query(50, ge=1, le=200),
-    _user: Dict[str, Any] = Depends(get_optional_user),
+    user: Dict[str, Any] = Depends(get_optional_user),
 ) -> List[Dict[str, Any]]:
     with db_session() as conn:
         rows = conn.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [parse_json_fields(r, ["details"]) for r in rows]
+    parsed = [parse_json_fields(r, ["details"]) for r in rows]
+    if "read:audit" not in user.get("permissions", []):
+        for item in parsed:
+            item["ip_address"] = "redacted"
+    return parsed
 
 
 # ---------- Feature 1 & 2: Cross-Dept Domino & Silent Failures ----------
@@ -722,7 +818,8 @@ def api_voice_list(district_code: str = Query("ALL")) -> Dict[str, Any]:
 
 
 @router.post("/jan-signal/voice", tags=["Jan-Signal & Alerts"])
-def api_voice_submit(body: VoiceSubmitRequest) -> Dict[str, Any]:
+def api_voice_submit(body: VoiceSubmitRequest, request: Request) -> Dict[str, Any]:
+    _enforce_rate_limit(request, "voice", max_requests=30, window_sec=60)
     try:
         return submit_voice_signal(
             body.district_code, body.block_code, body.department_code,

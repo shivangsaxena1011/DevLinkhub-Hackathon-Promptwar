@@ -87,10 +87,10 @@ def get_root_cause_graph(
         hyps_raw = conn.execute(
             """
             SELECT * FROM root_cause_hypotheses
-            WHERE block_code = ?
+            WHERE block_code = ? AND (? = 'ALL' OR department_code = ?)
             ORDER BY confidence_score DESC
             """,
-            (block_code,),
+            (block_code, department_code, department_code),
         ).fetchall()
 
     hypotheses = [

@@ -13,6 +13,14 @@ REQUIRED_GRIEVANCE_COLS = {"submitted_at", "district_code", "block_code", "depar
 REQUIRED_SIGNAL_COLS = {"recorded_at", "district_code", "block_code", "department_code", "signal_type", "severity", "summary"}
 
 
+def _parse_iso_timestamp(raw_val: Optional[str]) -> str:
+    txt = (raw_val or "").strip()
+    if not txt:
+        return datetime.now(timezone.utc).isoformat()
+    datetime.fromisoformat(txt.replace("Z", "+00:00"))
+    return txt
+
+
 def ingest_csv_data(
     dataset_type: str,
     csv_content: str,
@@ -62,6 +70,11 @@ def ingest_csv_data(
                 if not raw_txt:
                     errors.append({"row": row_num, "error": "Empty grievance text"})
                     continue
+                try:
+                    submitted_at = _parse_iso_timestamp(row.get("submitted_at"))
+                except ValueError:
+                    errors.append({"row": row_num, "error": "Invalid submitted_at timestamp"})
+                    continue
                 redacted, pii_n = redact_pii(raw_txt)
                 pii_redacted_total += pii_n
                 lang = (row.get("language") or "en").strip().lower()
@@ -76,7 +89,7 @@ def ingest_csv_data(
                     (
                         gid,
                         (row.get("external_ref") or gid).strip(),
-                        (row.get("submitted_at") or datetime.now(timezone.utc).isoformat()).strip(),
+                        submitted_at,
                         (row.get("district_code") or bcode.split("-")[0]).strip(),
                         bcode,
                         dcode,
@@ -94,11 +107,17 @@ def ingest_csv_data(
                 inserted += 1
             else:
                 try:
-                    sev = float(row.get("severity", "0.5"))
+                    recorded_at = _parse_iso_timestamp(row.get("recorded_at"))
+                    sev_raw = (row.get("severity") or "0.5").strip() or "0.5"
+                    sev = float(sev_raw)
                     if not (0.0 <= sev <= 1.0):
                         raise ValueError("severity must be between 0 and 1")
-                    dur = float(row.get("duration_hours", "0.0") or "0.0")
-                except ValueError as exc:
+                    dur = float((row.get("duration_hours") or "0.0").strip() or "0.0")
+                    if dur < 0.0:
+                        raise ValueError("duration_hours cannot be negative")
+                    metric_raw = (row.get("metric_value") or "").strip()
+                    metric_val = float(metric_raw) if metric_raw else None
+                except (ValueError, TypeError) as exc:
                     errors.append({"row": row_num, "error": str(exc)})
                     continue
                 sid = f"SIG-IMP-{uuid.uuid4().hex[:6].upper()}"
@@ -109,7 +128,7 @@ def ingest_csv_data(
                     """,
                     (
                         sid,
-                        (row.get("recorded_at") or datetime.now(timezone.utc).isoformat()).strip(),
+                        recorded_at,
                         (row.get("district_code") or bcode.split("-")[0]).strip(),
                         bcode,
                         dcode,
@@ -117,7 +136,7 @@ def ingest_csv_data(
                         (row.get("signal_type") or "operational_event").strip(),
                         sev,
                         dur,
-                        float(row["metric_value"]) if row.get("metric_value") else None,
+                        metric_val,
                         (row.get("metric_unit") or None),
                         (row.get("summary") or "").strip(),
                         provenance_label or "UPLOADED_CSV",

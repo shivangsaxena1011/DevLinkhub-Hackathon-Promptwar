@@ -21,22 +21,34 @@ def compute_resource_allocation(
             "SELECT * FROM locations WHERE (? = 'ALL' OR district_code = ?) AND is_control_area = 0",
             (district_code, district_code),
         ).fetchall()
+        g_by_block = {
+            r["block_code"]: r["c"]
+            for r in conn.execute(
+                "SELECT block_code, COUNT(*) AS c FROM grievances WHERE (? = 'ALL' OR department_code = ?) GROUP BY block_code",
+                (department_code, department_code),
+            ).fetchall()
+        }
+        s_by_block = {
+            r["block_code"]: r["c"]
+            for r in conn.execute(
+                "SELECT block_code, COUNT(*) AS c FROM operational_signals WHERE (? = 'ALL' OR department_code = ?) GROUP BY block_code",
+                (department_code, department_code),
+            ).fetchall()
+        }
+        deg_by_block = {
+            r["block_code"]: r["c"]
+            for r in conn.execute(
+                "SELECT block_code, COUNT(*) AS c FROM infrastructure_assets WHERE health_score < 65 AND (? = 'ALL' OR department_code = ?) GROUP BY block_code",
+                (department_code, department_code),
+            ).fetchall()
+        }
 
         candidates = []
         for loc in locs:
             b_code = loc["block_code"]
-            g_cnt = conn.execute(
-                "SELECT COUNT(*) AS c FROM grievances WHERE block_code = ? AND (? = 'ALL' OR department_code = ?)",
-                (b_code, department_code, department_code),
-            ).fetchone()["c"]
-            s_cnt = conn.execute(
-                "SELECT COUNT(*) AS c FROM operational_signals WHERE block_code = ?",
-                (b_code,),
-            ).fetchone()["c"]
-            degraded = conn.execute(
-                "SELECT COUNT(*) AS c FROM infrastructure_assets WHERE block_code = ? AND health_score < 65",
-                (b_code,),
-            ).fetchone()["c"]
+            g_cnt = g_by_block.get(b_code, 0)
+            s_cnt = s_by_block.get(b_code, 0)
+            degraded = deg_by_block.get(b_code, 0)
 
             urgency = round(min(100.0, g_cnt * 0.28 + s_cnt * 0.65 + degraded * 15.0), 1)
             unit_cost = 450_000.0 if degraded > 0 else 220_000.0
@@ -133,14 +145,22 @@ def simulate_policy_impact(
 ) -> Dict[str, Any]:
     """Feature 9: Model hypothetical SLA deadline, staffing, and budget policy changes."""
     with db_session(db_path) as conn:
-        std = conn.execute("SELECT * FROM service_standards WHERE department_code = ?", (department_code,)).fetchone()
-        g_total = conn.execute("SELECT COUNT(*) AS c FROM grievances WHERE department_code = ?", (department_code,)).fetchone()["c"]
-        sla_breaches = conn.execute(
-            "SELECT COUNT(*) AS c FROM grievances WHERE department_code = ? AND sla_violated = 1",
-            (department_code,),
-        ).fetchone()["c"]
+        if department_code == "ALL":
+            avg_sla_row = conn.execute("SELECT AVG(official_sla_days) AS avg_sla FROM service_standards").fetchone()
+            current_sla = round(float(avg_sla_row["avg_sla"] or 7.0)) if avg_sla_row else 7
+            g_total = conn.execute("SELECT COUNT(*) AS c FROM grievances").fetchone()["c"]
+            sla_breaches = conn.execute("SELECT COUNT(*) AS c FROM grievances WHERE sla_violated = 1").fetchone()["c"]
+        else:
+            std = conn.execute("SELECT * FROM service_standards WHERE department_code = ?", (department_code,)).fetchone()
+            if not std:
+                raise ValueError(f"Unknown department_code '{department_code}' for policy simulation.")
+            current_sla = std["official_sla_days"]
+            g_total = conn.execute("SELECT COUNT(*) AS c FROM grievances WHERE department_code = ?", (department_code,)).fetchone()["c"]
+            sla_breaches = conn.execute(
+                "SELECT COUNT(*) AS c FROM grievances WHERE department_code = ? AND sla_violated = 1",
+                (department_code,),
+            ).fetchone()["c"]
 
-    current_sla = std["official_sla_days"] if std else 7
     current_breach_pct = round((sla_breaches / max(g_total, 1)) * 100, 1)
 
     # Tighter SLA increases pressure unless staffing/budget offsets it
@@ -180,15 +200,19 @@ def check_policy_reality(
             "SELECT * FROM service_standards WHERE (? = 'ALL' OR department_code = ?)",
             (department_code, department_code),
         ).fetchall()
+        dept_stats = {
+            r["department_code"]: r
+            for r in conn.execute(
+                "SELECT department_code, COUNT(*) AS total, COALESCE(SUM(sla_violated), 0) AS breaches FROM grievances GROUP BY department_code"
+            ).fetchall()
+        }
 
         reports = []
         for s in stds:
             dept = s["department_code"]
-            total = conn.execute("SELECT COUNT(*) AS c FROM grievances WHERE department_code = ?", (dept,)).fetchone()["c"]
-            breaches = conn.execute(
-                "SELECT COUNT(*) AS c FROM grievances WHERE department_code = ? AND sla_violated = 1",
-                (dept,),
-            ).fetchone()["c"]
+            stat = dept_stats.get(dept, {"total": 0, "breaches": 0})
+            total = stat["total"]
+            breaches = stat["breaches"]
             compliance_pct = round(100.0 - (breaches / max(total, 1)) * 100.0, 1)
             reports.append(
                 {

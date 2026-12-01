@@ -34,7 +34,13 @@ def _evaluate_did_verdict(
     outage_post = float(post.get("avg_outage_hours", 0.0))
     outage_delta = round(outage_post - outage_pre, 2)
 
-    if did_effect <= -1.5 and pct_change <= -25.0:
+    if outage_delta > 0.5:
+        verdict = "UNEXPECTED_NEGATIVE_OUTCOME"
+        explanation = (
+            f"Warning: Operational outages worsened by {outage_delta:+.1f}h/day despite complaint change "
+            f"({pct_change:+.1f}%, DiD={did_effect:+.2f}/day). Verify access barriers or asset relapse."
+        )
+    elif did_effect <= -1.5 and pct_change <= -25.0:
         verdict = "MEASURABLE_IMPROVEMENT"
         explanation = (
             f"Daily grievances dropped by {abs(pct_change)}% ({t_pre:.1f} -> {t_post:.1f}/day), "
@@ -120,6 +126,8 @@ def approve_intervention(
         existing = conn.execute("SELECT * FROM intervention_ledger WHERE id = ?", (intervention_id,)).fetchone()
         if not existing:
             raise KeyError(f"Intervention '{intervention_id}' not found")
+        if existing["status"] == "verified":
+            raise ValueError("Verified interventions cannot be re-approved or rejected.")
 
         conn.execute(
             """
@@ -170,7 +178,11 @@ def record_post_observation(
         pre = existing["pre_metrics"]
         c_pre = existing["control_pre_metrics"] or {"avg_daily_grievances": 1.5, "repeat_rate_pct": 6.0, "sla_breach_pct": 5.0, "avg_outage_hours": 0.4}
 
-        if custom_post_metrics:
+        if observation_mode == "custom":
+            if not custom_post_metrics:
+                raise ValueError("custom_post_metrics is required when observation_mode is 'custom'.")
+            post = custom_post_metrics
+        elif custom_post_metrics:
             post = custom_post_metrics
         elif observation_mode == "simulated_success":
             post = {

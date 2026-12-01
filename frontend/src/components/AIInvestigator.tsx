@@ -3,6 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { Printer, Dna, BookOpen } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import type {
+  CivicMemoryResponse,
+  FailureDnaResponse,
+  InvestigatorData,
+} from "@/types";
 
 export default function AIInvestigator({
   data,
@@ -11,26 +16,42 @@ export default function AIInvestigator({
   departmentCode,
   onRun,
   loading,
+  error,
 }: {
-  data: any;
+  data: InvestigatorData | null;
   districtCode: string;
   blockCode: string;
   departmentCode: string;
   onRun: () => void;
   loading: boolean;
+  error?: string | null;
 }) {
-  const [dna, setDna] = useState<any>(null);
-  const [memory, setMemory] = useState<any>(null);
+  const [dna, setDna] = useState<FailureDnaResponse | null>(null);
+  const [memory, setMemory] = useState<CivicMemoryResponse | null>(null);
   const [subError, setSubError] = useState("");
 
   useEffect(() => {
+    let active = true;
     setSubError("");
-    apiFetch(`/failure-dna/match?district_code=${districtCode}&block_code=${blockCode}&department_code=${departmentCode}`)
-      .then(setDna)
-      .catch((e) => setSubError((e as Error).message));
-    apiFetch(`/civic-memory?department_code=${departmentCode}`)
-      .then(setMemory)
-      .catch((e) => setSubError((e as Error).message));
+    apiFetch<FailureDnaResponse>(
+      `/failure-dna/match?district_code=${districtCode}&block_code=${blockCode}&department_code=${departmentCode}`
+    )
+      .then((res) => {
+        if (active) setDna(res);
+      })
+      .catch((e) => {
+        if (active) setSubError((e as Error).message);
+      });
+    apiFetch<CivicMemoryResponse>(`/civic-memory?department_code=${departmentCode}`)
+      .then((res) => {
+        if (active) setMemory(res);
+      })
+      .catch((e) => {
+        if (active) setSubError((e as Error).message);
+      });
+    return () => {
+      active = false;
+    };
   }, [districtCode, blockCode, departmentCode]);
 
   return (
@@ -38,7 +59,7 @@ export default function AIInvestigator({
       <div className="panel-card flex flex-col items-start justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
         <div>
           <h2 className="text-sm font-semibold text-slate-100 sm:text-base">
-            8-Agent Government Investigation Room
+            Case Investigator (8-Agent Evidence Synthesis)
           </h2>
           <p className="text-xs text-slate-400">
             Strict database record-ID grounding · Cross-agent disagreement detection · Facts vs. hypotheses
@@ -63,6 +84,12 @@ export default function AIInvestigator({
         </div>
       </div>
 
+      {(error || subError) && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+          {error || subError}
+        </div>
+      )}
+
       {data && (
         <>
           <div className="rounded-2xl border border-tealpulse-500/30 bg-tealpulse-500/10 p-4 text-sm text-slate-100 sm:p-5">
@@ -71,7 +98,7 @@ export default function AIInvestigator({
               <span className="font-mono text-xs text-tealpulse-300">Overall Conf: {Math.round(data.overall_confidence * 100)}%</span>
             </div>
             <p className="mt-2 text-sm text-slate-200">{data.orchestrator_synthesis}</p>
-            {data.disagreements?.length > 0 && (
+            {data.disagreements && data.disagreements.length > 0 && (
               <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                 <strong>Agent Disagreements Flagged:</strong>
                 <ul className="mt-1 list-disc pl-4">
@@ -82,7 +109,7 @@ export default function AIInvestigator({
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {data.agents.map((a: any) => (
+            {data.agents.map((a) => (
               <div key={a.agent} className="panel-card p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-tealpulse-400">{a.agent}</h3>
@@ -91,7 +118,7 @@ export default function AIInvestigator({
                   </span>
                 </div>
                 <p className="mt-2 text-xs text-slate-200">{a.summary}</p>
-                {a.evidence_refs?.length > 0 && (
+                {a.evidence_refs && a.evidence_refs.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {a.evidence_refs.map((ref: string) => (
                       <span key={ref} className="rounded bg-navy-950 px-2 py-0.5 font-mono text-[10px] text-tealpulse-300 border border-slate-800">
@@ -113,7 +140,7 @@ export default function AIInvestigator({
             <Dna className="h-4 w-4 text-tealpulse-400" />
             <h3 className="text-sm font-semibold text-slate-100 sm:text-base">Failure DNA — Signature Matching</h3>
           </div>
-          {dna?.matched_signatures?.map((m: any) => (
+          {dna?.matched_signatures?.map((m) => (
             <div key={m.id} className="rounded-xl border border-slate-800 bg-navy-950 p-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-100">{m.name}</span>
@@ -130,7 +157,7 @@ export default function AIInvestigator({
             <BookOpen className="h-4 w-4 text-amber-400" />
             <h3 className="text-sm font-semibold text-slate-100 sm:text-base">Civic Learning Memory (Verified Precedents)</h3>
           </div>
-          {memory?.memories?.map((mem: any) => (
+          {memory?.memories?.map((mem) => (
             <div key={mem.id} className="rounded-xl border border-slate-800 bg-navy-950 p-3 text-xs">
               <div className="font-semibold text-slate-100">{mem.title}</div>
               <p className="mt-1 text-slate-300">{mem.measured_outcome}</p>

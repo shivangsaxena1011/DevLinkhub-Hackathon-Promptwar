@@ -72,14 +72,27 @@ def forecast_complaint_debt(
         return {
             "district_code": district_code,
             "block_code": block_code,
+            "location_label": f"{loc['block_name']}, {loc['district_name']}" if loc else block_code,
             "department_code": department_code,
+            "horizon_days": horizon_days,
             "disclaimer": FORECAST_DISCLAIMER,
-            "data_quality": {"score": 0.2, "status": "INSUFFICIENT_HISTORY", "observed_days": len(g_rows)},
+            "projected_complaint_debt_total": 0.0,
+            "risk_tier": "STABLE",
+            "model_comparison": {},
+            "data_quality": {
+                "score": 0.2,
+                "status": "INSUFFICIENT_HISTORY",
+                "observed_days": len(g_rows),
+                "observed_grievance_days": len(g_rows),
+                "observed_signal_days": len(s_rows),
+                "total_window_days": len(g_rows),
+            },
             "history": [],
             "forecast": [],
             "validation": {},
             "feature_explanations": [],
             "early_warning_signals": [],
+            "data_provenance": "SYNTHETIC_DEMO",
         }
 
     start_dt = datetime.strptime(g_rows[0]["day"], "%Y-%m-%d")
@@ -122,7 +135,7 @@ def forecast_complaint_debt(
     y = np.array(y_list, dtype=float)
 
     # Strict chronological holdout (zero future leakage)
-    split_idx = max(8, int(len(X) * 0.75))
+    split_idx = min(len(X) - 2, max(4, int(len(X) * 0.75))) if len(X) >= 6 else max(1, int(len(X) * 0.75))
     X_train, y_train = X[:split_idx], y[:split_idx]
     X_val, y_val = X[split_idx:], y[split_idx:]
 

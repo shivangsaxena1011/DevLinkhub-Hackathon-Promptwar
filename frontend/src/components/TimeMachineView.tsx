@@ -13,6 +13,19 @@ import {
 import { Clock, Play, Pause } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
+interface TimeMachineData {
+  timeline: { date: string; grievances: number; signals: number }[];
+  period_comparison: {
+    baseline_avg_daily_grievances: number;
+    baseline_period: string;
+    recent_avg_daily_grievances: number;
+    recent_period: string;
+    pct_change: number;
+    baseline_signals: number;
+    recent_signals: number;
+  };
+}
+
 export default function TimeMachineView({
   districtCode,
   blockCode,
@@ -22,21 +35,28 @@ export default function TimeMachineView({
   blockCode: string;
   departmentCode: string;
 }) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<TimeMachineData | null>(null);
   const [error, setError] = useState("");
   const [splitDays, setSplitDays] = useState(15);
   const [playIdx, setPlayIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
+    let active = true;
     setError("");
-    apiFetch(`/time-machine?district_code=${districtCode}&block_code=${blockCode}&department_code=${departmentCode}&split_days=${splitDays}`)
+    apiFetch<TimeMachineData>(`/time-machine?district_code=${districtCode}&block_code=${blockCode}&department_code=${departmentCode}&split_days=${splitDays}`)
       .then((res) => {
+        if (!active) return;
         setData(res);
         setPlayIdx(null);
         setPlaying(false);
       })
-      .catch((e) => setError((e as Error).message || "Failed to load Time Machine"));
+      .catch((e) => {
+        if (active) setError((e as Error).message || "Failed to load Time Machine");
+      });
+    return () => {
+      active = false;
+    };
   }, [districtCode, blockCode, departmentCode, splitDays]);
 
   useEffect(() => {
@@ -66,7 +86,7 @@ export default function TimeMachineView({
         <div className="flex items-center gap-2.5">
           <Clock className="h-5 w-5 text-tealpulse-400" />
           <div>
-            <h2 className="text-sm font-semibold text-slate-100 sm:text-base">Grievance Time Machine</h2>
+            <h2 className="text-sm font-semibold text-slate-100 sm:text-base">Historical Replay</h2>
             <p className="text-xs text-slate-400">Compare baseline vs. recent period and replay failure emergence</p>
           </div>
         </div>
@@ -119,12 +139,12 @@ export default function TimeMachineView({
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={visibleTimeline}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" strokeOpacity={0.22} />
               <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
               <YAxis stroke="#64748B" tick={{ fontSize: 11 }} width={32} />
-              <Tooltip contentStyle={{ backgroundColor: "#0D1526", borderColor: "#1E293B", borderRadius: 12 }} />
-              <Area type="monotone" dataKey="grievances" stroke="#2DD4BF" fill="#14B8A6" fillOpacity={0.22} name="Grievances" isAnimationActive={false} />
-              <Area type="monotone" dataKey="signals" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.14} name="Op. Signals" isAnimationActive={false} />
+              <Tooltip contentStyle={{ backgroundColor: "rgb(var(--navy-900))", borderColor: "rgb(var(--navy-700))", borderRadius: 8 }} />
+              <Area type="monotone" dataKey="grievances" stroke="#0F766E" fill="#14B8A6" fillOpacity={0.22} name="Grievances" isAnimationActive={false} />
+              <Area type="monotone" dataKey="signals" stroke="#D97706" fill="#F59E0B" fillOpacity={0.14} name="Op. Signals" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

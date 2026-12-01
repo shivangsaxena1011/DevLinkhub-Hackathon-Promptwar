@@ -16,6 +16,7 @@ Hard Rules:
 """
 
 import json
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -277,16 +278,17 @@ def run_multi_agent_investigation(
 
     # 8. Economic Impact Analyst
     est_cost = best_scn["estimated_cost_inr"]
-    prev_p50 = max(1, best_scn["summary_metrics"]["estimated_prevented_grievances_p50"])
-    cost_per_comp = round(est_cost / prev_p50, 0)
+    prev_p50 = best_scn["summary_metrics"]["estimated_prevented_grievances_p50"]
+    if prev_p50 and prev_p50 > 0:
+        cost_per_comp = round(est_cost / prev_p50, 0)
+        econ_detail = f"(~INR {cost_per_comp:,.0f} per prevented complaint over 14 days)."
+    else:
+        econ_detail = "(insufficient baseline reduction data to compute unit prevention cost)."
     agent_8 = {
         "agent": "Economic Impact Analyst",
         "status": "COMPLETED",
         "confidence": 0.77,
-        "summary": (
-            f"Recommended package '{best_scn['name']}' requires est. INR {est_cost:,.0f} "
-            f"(~INR {cost_per_comp:,.0f} per prevented complaint over 14 days)."
-        ),
+        "summary": f"Recommended package '{best_scn['name']}' requires est. INR {est_cost:,.0f} {econ_detail}",
         "evidence_refs": [best_scn["id"]],
         "limitations": ["Cost estimates use synthetic municipal rate cards; actual PWD/PHE tenders may vary."],
         "next_steps": ["Validate budget availability in Smart Resource Allocation Engine."],
@@ -312,7 +314,7 @@ def run_multi_agent_investigation(
     ]
     competing_hyps_summary = [f"{h['id']}: {h['title']} (conf {h['confidence_score']}, status {h['officer_status']})" for h in hyps]
 
-    inv_id = f"INV-{block_code}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    inv_id = f"INV-{block_code}-{department_code}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:4].upper()}"
     synthesis = (
         f"Multi-agent investigation for {loc_name} ({department_code}) completed across 8 specialized agents "
         f"({len(completed_confs)}/8 with direct database evidence). "

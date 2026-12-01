@@ -8,6 +8,17 @@ from app.core.pii import redact_pii
 from app.db.database import db_session, log_audit, parse_json_fields
 
 
+def _derive_voice_issue(redacted: str) -> str:
+    lower = redacted.lower()
+    if any(k in lower for k in ["water", "pump", "नल", "पानी", "टंकी"]):
+        return "Water supply / pump pressure disruption"
+    if any(k in lower for k in ["power", "voltage", "बिजली", "ट्रांसफार्मर"]):
+        return "Power / voltage fluctuation"
+    if any(k in lower for k in ["ration", "राशन", "pos"]):
+        return "PDS ration / biometric delay"
+    return "General civic service delivery issue"
+
+
 def submit_voice_signal(
     district_code: str,
     block_code: str,
@@ -24,19 +35,20 @@ def submit_voice_signal(
         raise ValueError("Explicit citizen consent is required before processing or storing Jan-Signal voice input.")
 
     redacted, pii_count = redact_pii(transcript_text)
-    lower = redacted.lower()
-    if any(k in lower for k in ["water", "pump", "नल", "पानी", "टंकी"]):
-        issue = "Water supply / pump pressure disruption"
-    elif any(k in lower for k in ["power", "voltage", "बिजली", "ट्रांसफार्मर"]):
-        issue = "Power / voltage fluctuation"
-    elif any(k in lower for k in ["ration", "राशन", "pos"]):
-        issue = "PDS ration / biometric delay"
-    else:
-        issue = "General civic service delivery issue"
+    issue = _derive_voice_issue(redacted)
 
     sig_id = f"VOC-{uuid.uuid4().hex[:6].upper()}"
     now_iso = datetime.now(timezone.utc).isoformat()
     with db_session(db_path) as conn:
+        loc_ok = conn.execute(
+            "SELECT 1 FROM locations WHERE district_code = ? AND block_code = ?",
+            (district_code, block_code),
+        ).fetchone()
+        if not loc_ok:
+            raise ValueError(f"Unknown district_code/block_code '{district_code}/{block_code}'")
+        dept_ok = conn.execute("SELECT 1 FROM departments WHERE code = ?", (department_code,)).fetchone()
+        if not dept_ok:
+            raise ValueError(f"Unknown department_code '{department_code}'")
         conn.execute(
             """
             INSERT INTO voice_signals VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 'SYNTHETIC_DEMO', ?)
@@ -59,13 +71,16 @@ def update_voice_transcript(
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     redacted, pii_count = redact_pii(corrected_text)
+    updated_issue = _derive_voice_issue(redacted)
     with db_session(db_path) as conn:
         row = conn.execute("SELECT * FROM voice_signals WHERE id = ?", (sig_id,)).fetchone()
         if not row:
             raise ValueError(f"Voice signal {sig_id} not found")
+        _, orig_pii = redact_pii(row["raw_transcript_redacted"] or "")
+        total_redacted = max(int(row["pii_tokens_redacted"] or 0), orig_pii) + pii_count
         conn.execute(
-            "UPDATE voice_signals SET corrected_transcript_redacted = ?, pii_tokens_redacted = pii_tokens_redacted + ? WHERE id = ?",
-            (redacted, pii_count, sig_id),
+            "UPDATE voice_signals SET corrected_transcript_redacted = ?, extracted_issue = ?, pii_tokens_redacted = ? WHERE id = ?",
+            (redacted, updated_issue, total_redacted, sig_id),
         )
         log_audit(conn, actor_username, actor_role, "CORRECT_VOICE_TRANSCRIPT", "voice_signal", sig_id, {"pii_redacted": pii_count})
         return conn.execute("SELECT * FROM voice_signals WHERE id = ?", (sig_id,)).fetchone()

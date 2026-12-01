@@ -68,10 +68,14 @@ def analyze_grievance_clusters(
                 try:
                     dt_i = datetime.fromisoformat(rows[i]["submitted_at"].replace("Z", "+00:00"))
                     dt_j = datetime.fromisoformat(rows[j]["submitted_at"].replace("Z", "+00:00"))
+                    if dt_i.tzinfo is None:
+                        dt_i = dt_i.replace(tzinfo=dt_j.tzinfo)
+                    elif dt_j.tzinfo is None:
+                        dt_j = dt_j.replace(tzinfo=dt_i.tzinfo)
                     if abs((dt_i - dt_j).days) <= 7:
                         duplicate_links[rows[j]["id"]] = rows[i]["id"]
                 except Exception:
-                    duplicate_links[rows[j]["id"]] = rows[i]["id"]
+                    continue
 
     grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for idx, r in enumerate(rows):

@@ -38,8 +38,12 @@ def get_time_machine_view(
             (block_code,),
         ).fetchall()
         hyps = conn.execute(
-            "SELECT id, title, confidence_score, officer_status FROM root_cause_hypotheses WHERE block_code = ?",
-            (block_code,),
+            """
+            SELECT id, title, confidence_score, officer_status
+            FROM root_cause_hypotheses
+            WHERE block_code = ? AND (? = 'ALL' OR department_code = ?)
+            """,
+            (block_code, department_code, department_code),
         ).fetchall()
 
     daily_g = defaultdict(int)
@@ -63,7 +67,7 @@ def get_time_machine_view(
         for d in all_days
     ]
 
-    mid = max(1, len(timeline) - split_days)
+    mid = max(1, min(len(timeline) - 1, len(timeline) - split_days)) if len(timeline) > 1 else len(timeline)
     period_a = timeline[:mid]
     period_b = timeline[mid:]
     avg_a = round(float(np.mean([p["grievances"] for p in period_a])) if period_a else 0.0, 2)
@@ -193,7 +197,7 @@ def query_civic_memory(
         rows = [
             r for r in rows
             if q_low in (r["title"] + " " + r["verified_root_cause"] + " " + r["intervention_summary"]).lower()
-        ] or rows
+        ]
     return {"query": query, "memories": rows}
 
 

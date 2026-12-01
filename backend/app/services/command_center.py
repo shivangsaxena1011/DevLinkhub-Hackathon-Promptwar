@@ -60,6 +60,16 @@ def get_command_overview(
             s_params,
         ).fetchone()
 
+        # Pre-aggregate operational signals by block (eliminates correlated per-row subqueries)
+        sig_by_block_rows = conn.execute(
+            """
+            SELECT block_code, COUNT(*) AS signal_count, COALESCE(AVG(severity), 0) AS avg_signal_severity
+            FROM operational_signals
+            GROUP BY block_code
+            """
+        ).fetchall()
+        sig_by_block = {r["block_code"]: r for r in sig_by_block_rows}
+
         # Block-level risk hotspots (aggregated geography only - privacy preserving)
         hotspots = conn.execute(
             f"""
@@ -68,9 +78,7 @@ def get_command_overview(
                 l.ward_cluster, l.population_est, l.centroid_lat, l.centroid_lon, l.is_control_area,
                 COUNT(g.id) AS grievance_count,
                 SUM(g.is_repeat) AS repeat_count,
-                SUM(g.sla_violated) AS sla_violations,
-                (SELECT COUNT(*) FROM operational_signals os WHERE os.block_code = l.block_code) AS signal_count,
-                (SELECT COALESCE(AVG(os.severity), 0) FROM operational_signals os WHERE os.block_code = l.block_code) AS avg_signal_severity
+                SUM(g.sla_violated) AS sla_violations
             FROM locations l
             LEFT JOIN grievances g ON g.block_code = l.block_code
                 {'AND g.department_code = ?' if (department_code and department_code != 'ALL') else ''}
@@ -85,21 +93,25 @@ def get_command_overview(
         enriched_hotspots = []
         for h in hotspots:
             g_cnt = h["grievance_count"] or 0
-            s_cnt = h["signal_count"] or 0
-            s_sev = float(h["avg_signal_severity"] or 0.0)
+            sig_info = sig_by_block.get(h["block_code"], {})
+            s_cnt = sig_info.get("signal_count", 0) or 0
+            s_sev = float(sig_info.get("avg_signal_severity", 0.0) or 0.0)
             risk_score = round(min(100.0, g_cnt * 0.22 + s_cnt * 0.45 + s_sev * 35.0), 1)
             tier = "CRITICAL" if risk_score >= 70 else ("ELEVATED" if risk_score >= 40 else "STABLE")
-            enriched_hotspots.append({**h, "risk_score": risk_score, "risk_tier": tier})
+            enriched_hotspots.append({**h, "signal_count": s_cnt, "avg_signal_severity": s_sev, "risk_score": risk_score, "risk_tier": tier})
 
-        # Departmental reliability scorecard
+        # Departmental reliability scorecard (single GROUP BY signal join)
+        sig_by_dept = {
+            r["department_code"]: r["cnt"]
+            for r in conn.execute("SELECT department_code, COUNT(*) AS cnt FROM operational_signals GROUP BY department_code").fetchall()
+        }
         dept_perf = conn.execute(
             """
             SELECT
                 d.code, d.name, d.service_domain, d.sla_target_days,
                 COUNT(g.id) AS grievances,
                 COALESCE(SUM(g.sla_violated), 0) AS sla_violations,
-                COALESCE(SUM(g.is_repeat), 0) AS repeats,
-                (SELECT COUNT(*) FROM operational_signals os WHERE os.department_code = d.code) AS operational_alerts
+                COALESCE(SUM(g.is_repeat), 0) AS repeats
             FROM departments d
             LEFT JOIN grievances g ON g.department_code = d.code
             GROUP BY d.code
@@ -108,15 +120,26 @@ def get_command_overview(
         ).fetchall()
         for dp in dept_perf:
             tot = max(1, dp["grievances"])
+            dp["operational_alerts"] = sig_by_dept.get(dp["code"], 0)
             dp["reliability_index"] = round(max(10.0, 100.0 - (dp["sla_violations"] / tot * 60.0) - (dp["repeats"] / tot * 30.0)), 1)
 
-        # Daily historical trend
-        trends = conn.execute(
+        # Daily historical trend (filter signals with same district/department filters!)
+        sig_daily_rows = conn.execute(
+            f"""
+            SELECT substr(recorded_at, 1, 10) AS date, COUNT(*) AS cnt
+            FROM operational_signals
+            WHERE {' AND '.join(s_clauses)}
+            GROUP BY substr(recorded_at, 1, 10)
+            """,
+            s_params,
+        ).fetchall()
+        sig_daily_map = {r["date"]: r["cnt"] for r in sig_daily_rows}
+
+        trends_raw = conn.execute(
             f"""
             SELECT substr(g.submitted_at, 1, 10) AS date,
                    COUNT(*) AS grievances,
-                   SUM(g.sla_violated) AS sla_violations,
-                   (SELECT COUNT(*) FROM operational_signals os WHERE substr(os.recorded_at, 1, 10) = substr(g.submitted_at, 1, 10)) AS signals
+                   SUM(g.sla_violated) AS sla_violations
             FROM grievances g
             WHERE {' AND '.join(g_clauses)}
             GROUP BY substr(g.submitted_at, 1, 10)
@@ -124,6 +147,7 @@ def get_command_overview(
             """,
             g_params,
         ).fetchall()
+        trends = [{**t, "signals": sig_daily_map.get(t["date"], 0)} for t in trends_raw]
 
         # Priority hypotheses & interventions counts
         hyp_cnt = conn.execute("SELECT COUNT(*) AS c FROM root_cause_hypotheses WHERE officer_status = 'pending'").fetchone()["c"]
@@ -157,7 +181,10 @@ def get_command_overview(
 
 
 def global_search(query: str, db_path: Optional[str] = None) -> Dict[str, Any]:
-    q = f"%{query.strip()}%"
+    cleaned = query.strip()
+    if len(cleaned) < 2:
+        return {"query": query, "hypotheses": [], "assets": [], "interventions": [], "grievances": []}
+    q = f"%{cleaned}%"
     with db_session(db_path) as conn:
         hyps = conn.execute(
             "SELECT id, title, block_code, department_code, confidence_score, officer_status FROM root_cause_hypotheses WHERE title LIKE ? OR description LIKE ? LIMIT 8",

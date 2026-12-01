@@ -61,7 +61,7 @@ CIVIC PULSE shifts governance from *complaint handling* to **proactive failure p
 13. **Early Warning Broadcast System** — Deduplicated severity alerts with Acknowledge / Escalate / Close workflow.
 14. **Privacy Guardian AI** — Live PII/LLM-leakage scanner, block-level aggregation, and privacy audit reporting.
 15. **Civic Learning Memory** — Searchable institutional knowledge base of verified root causes and measured outcomes.
-16. **Animated Sign-In & Demo Sign-Up Gate, Leaflet Geo-Map, 60s Demo Tour & Dark/Light Mode** — Integrated entry screen with 1-click 5-role RBAC Sign-In, custom **Demo Sign-Up** (`POST /api/v1/auth/signup`), session persistence, toggleable Leaflet dark map, guided judge walkthrough, and responsive mobile drawer.
+16. **Civic Operations Control Room UI, Leaflet Geo-Map, 60s Demo Tour & Light/Dark Theme** — Light-mode-first institutional control room organized into 5 primary sections (**Overview**, **Root Cause & Infrastructure**, **Forecast & Simulation**, **Interventions**, **Governance**), compact top-header RBAC role menu, custom **Demo Sign Up** (`POST /api/v1/auth/signup`), Read-Only Demo Explorer mode, session persistence, toggleable Leaflet asset map, keyboard-accessible focus-trapped modals, and responsive mobile navigation.
 
 ---
 
@@ -77,11 +77,11 @@ Infrastructure Dependency Graph ────────────────
 Officer Decision (Human-in-the-Loop) ──────────────┴──► What-If Monte Carlo Lab ──► Impact Ledger (DiD)
 ```
 
-### Tech Stack
-- **Frontend:** Next.js 14 (TypeScript), Tailwind CSS, Recharts, React Flow, Lucide Icons — responsive desktop sidebar + mobile slide-over drawer and card views.
-- **Backend:** Python FastAPI, Pydantic v2, SQLite WAL (zero-setup local & serverless runtime) + full PostgreSQL 16 / PostGIS 3.4 schema (`backend/db/schema_postgis.sql`).
-- **AI / ML:** Pure-NumPy multilingual TF-IDF + SVD embeddings, agglomerative clustering, near-duplicate detection, expanding-window Ridge regression, and 250-run Monte Carlo simulation (<100 MB RAM, zero paid API keys).
-- **Security & Governance:** PBKDF2-SHA256 password hashing, constant-time HMAC-SHA256 JWT auth, 5-role RBAC (`collector`, `dept_officer`, `field_engineer`, `analyst`, `auditor`), automatic PII scrubbing (phones, Aadhaar/Gov IDs, emails, prefixed names), HTTP security headers, and immutable audit logs.
+### Tech Stack & Hardening
+- **Frontend:** Next.js 14 (strict zero-`any` TypeScript, route-level `next/dynamic` lazy loading), Tailwind CSS (light-first institutional palette + optional dark mode), Recharts, React Flow, Leaflet, and Lucide Icons.
+- **Backend:** Python FastAPI, Pydantic v2, indexed SQLite WAL with `GROUP BY` aggregations (eliminating N+1 hot-path queries) for local/serverless runtime + PostgreSQL 16 / PostGIS 3.4 schema (`backend/db/schema_postgis.sql`).
+- **AI / ML:** Pure-NumPy multilingual TF-IDF + SVD embeddings, agglomerative clustering, near-duplicate detection, zero-leakage expanding-window Ridge regression, and deterministic SHA-256-seeded 250-run Monte Carlo simulation (<100 MB RAM, zero paid API keys).
+- **Security & Governance:** PBKDF2-SHA256 password hashing, constant-time HMAC-SHA256 JWT auth (fail-fast secret enforcement on Vercel serverless), 5-role RBAC (`collector`, `dept_officer`, `field_engineer`, `analyst`, `auditor`), public signup role pinned to `analyst`, demo login toggle (`DEMO_MODE_ENABLED`), sliding-window IP rate limiting on auth & ingestion routes, strict CORS allowlists, path-conditional `Content-Security-Policy` headers, automatic PII scrubbing, and role-gated immutable audit logs.
 
 ---
 
@@ -90,23 +90,23 @@ Officer Decision (Human-in-the-Loop) ──────────────�
 - **Web Application:** https://devlinkhub-hackathon-promptwar.vercel.app
 - **API & Swagger Docs:** https://backend-beryl-pi.vercel.app/docs
 
-### Demo Accounts (Password: `demo123` — or create a custom role via **Demo Sign Up** on the landing screen)
+### Demo Accounts (Quick Role Login via Sign-In Gate, Password: `demo123`, or create a custom analyst account via **Demo Sign Up**)
 | Username | Role | Key Permissions |
 | :--- | :--- | :--- |
 | `collector_bpl` | `collector` | Full read, hypothesis review, What-If promote, **Intervention Approval**, CSV import, Audit Log |
 | `phe_officer` | `dept_officer` | Departmental read, hypothesis review, What-If promote, post-observation entry, CSV import |
 | `field_eng_klr` | `field_engineer` | Read, field post-observation entry & officer feedback |
-| `policy_analyst` | `analyst` | Read, What-If simulation, 6-Agent AI Investigator |
+| `policy_analyst` | `analyst` | Read, What-If simulation, 8-Agent AI Investigator |
 | `gov_auditor` | `auditor` | Read-only access across all ledgers & immutable Audit Logs |
 
 ### Flagship Scenario: Bhopal Irregular Water Supply
 1. In **Overview**, filter to **Bhopal (`BPL`)** and **PHE (Water)** — observe **Kolar Road (`BPL-KLR`)** flagged `CRITICAL` while matched control area **Arera Colony (`BPL-ARE`)** remains `STABLE`.
-2. Switch role to **PHE Officer** via the Role Switcher.
-3. Open **Root-Cause Graph** — inspect `pump_downtime` (`r > 0.70`) and `power_outage` vs. the `staff_shortage` distractor (`r < 0.25`), then **Accept** `HYP-BPL-KLR-01`.
-4. Open **Digital Twin** — click **Simulate Downstream Cascade** on `33kV Kolar Feeder #7` to trace propagation to Booster Pump #4, Overhead Tank `OHT-KLR-02`, and Kolar PHC.
-5. Open **Complaint Debt** & **AI Investigator** — review the 14-day forecast, feature attributions, and 6-agent evidence-cited synthesis.
-6. Open **What-If Lab** — compare intervention scenarios, run **Save & Promote** on the Combined Package.
-7. Switch role to **Collector**, open **Impact Ledger**, **Approve** the intervention, and run **Ingest Post-Observation** to view the Difference-in-Differences verdict.
+2. Switch role to **PHE Officer** via the top-header Role Menu.
+3. Open **Root Cause & Infrastructure -> Root-Cause Graph** — inspect `pump_downtime` (`r > 0.70`) and `power_outage` vs. the `staff_shortage` distractor (`r < 0.25`), then **Accept** `HYP-BPL-KLR-01`.
+4. Open **Root Cause & Infrastructure -> Infrastructure Digital Twin** — click **Simulate Downstream Cascade** on `33kV Kolar Feeder #7` to trace propagation to Booster Pump #4, Overhead Tank `OHT-KLR-02`, and Kolar PHC.
+5. Open **Forecast & Simulation -> Complaint Debt Predictor** & **Interventions -> 8-Agent AI Investigator** — review the 14-day forecast, feature attributions, and 8-agent evidence-cited synthesis.
+6. Open **Forecast & Simulation -> What-If Lab** — compare intervention scenarios, run **Save & Promote** on the Combined Package.
+7. Switch role to **Collector**, open **Interventions -> Intervention Impact Ledger**, **Approve** the intervention, and run **Ingest Post-Observation** to view the Difference-in-Differences verdict.
 
 ---
 
@@ -118,7 +118,9 @@ Officer Decision (Human-in-the-Loop) ──────────────�
 
 ---
 
-## Verification & Documentation
+## Verification, CI & Documentation
 
-- **Automated Test Suite:** 10/10 unit, integration, and end-to-end tests in `backend/tests/test_civic_pulse.py` (`python -m unittest discover -s tests -v`).
+- **Backend Automated Tests (`backend/tests/test_civic_pulse.py`):** 16 unit, security, RBAC, validation, and end-to-end integration tests (`python -m unittest discover -s tests -v`).
+- **Frontend Verification:** Strict TypeScript (`npx tsc --noEmit`), ESLint (`npm run lint`), Vitest + React Testing Library unit/component suite (`npm test` in `frontend/`), and production Next.js build (`npm run build`).
+- **Continuous Integration:** Automated GitHub Actions workflow in `.github/workflows/ci.yml` running backend unittest + frontend typecheck, lint, tests, and production build on every push and pull request.
 - **Architecture & Threat Model:** Full PRD, competitor comparison (CPGRAMS / IGMS 2.0 / CM Helpline 181), PostGIS schema, and security model in `docs/ARCHITECTURE.md`.

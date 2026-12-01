@@ -4,61 +4,68 @@ import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Map, LayoutGrid, GitMerge, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import type {
+  CascadeSimulationResult,
+  DigitalTwinData,
+  DominoDependenciesResponse,
+  SilentFailuresResponse,
+} from "@/types";
 
 const LeafletAssetMap = dynamic(() => import("@/components/LeafletAssetMap"), {
   ssr: false,
   loading: () => <div className="h-80 animate-pulse rounded-xl bg-navy-950" />,
 });
 
-interface Asset {
-  id: string;
-  asset_code: string;
-  name: string;
-  asset_type: string;
-  block_code: string;
-  department_code: string;
-  lat: number;
-  lon: number;
-  status: string;
-  health_score: number;
-  capacity_utilization: number;
-  depends_on_asset_ids: string[];
-}
-
 interface Props {
   districtCode: string;
   token: string | null;
-  twinData: {
-    simulation_disclaimer: string;
-    assets: Asset[];
-    dependency_edges: { id: string; source: string; target: string }[];
-  } | null;
+  twinData: DigitalTwinData | null;
 }
 
 export default function DigitalTwinMap({ districtCode, token, twinData }: Props) {
-  const [cascade, setCascade] = useState<any>(null);
+  const [cascade, setCascade] = useState<CascadeSimulationResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState<"map" | "grid">("map");
-  const [domino, setDomino] = useState<any>(null);
-  const [silent, setSilent] = useState<any>(null);
+  const [domino, setDomino] = useState<DominoDependenciesResponse | null>(null);
+  const [silent, setSilent] = useState<SilentFailuresResponse | null>(null);
   const [dominoMsg, setDominoMsg] = useState("");
 
   useEffect(() => {
+    let active = true;
     setCascade(null);
-    apiFetch(`/domino/dependencies?district_code=${districtCode}`).then(setDomino).catch(console.error);
-    apiFetch(`/silent-failures?district_code=${districtCode}`).then(setSilent).catch(console.error);
+    setDominoMsg("");
+    apiFetch<DominoDependenciesResponse>(`/domino/dependencies?district_code=${districtCode}`)
+      .then((res) => {
+        if (active) setDomino(res);
+      })
+      .catch((e) => {
+        if (active) setDominoMsg((e as Error).message || "Failed to load dependencies");
+      });
+    apiFetch<SilentFailuresResponse>(`/silent-failures?district_code=${districtCode}`)
+      .then((res) => {
+        if (active) setSilent(res);
+      })
+      .catch((e) => {
+        if (active) setDominoMsg((e as Error).message || "Failed to load silent failures");
+      });
+    return () => {
+      active = false;
+    };
   }, [districtCode]);
 
   if (!twinData) return <div className="panel-card h-64 animate-pulse" />;
 
   async function runCascade(assetId: string) {
     setLoading(true);
+    setDominoMsg("");
     try {
-      const res = await apiFetch("/digital-twin/simulate-cascade", {
+      const res = await apiFetch<CascadeSimulationResult>("/digital-twin/simulate-cascade", {
         method: "POST",
         body: JSON.stringify({ district_code: districtCode, trigger_asset_id: assetId, severity_drop: 0.85 }),
       });
       setCascade(res);
+    } catch (e) {
+      setDominoMsg((e as Error).message || "Failed to simulate downstream cascade");
     } finally {
       setLoading(false);
     }
@@ -73,7 +80,8 @@ export default function DigitalTwinMap({ districtCode, token, twinData }: Props)
         token
       );
       setDominoMsg(`Dependency ${depId} marked ${decision}.`);
-      apiFetch(`/domino/dependencies?district_code=${districtCode}`).then(setDomino);
+      const refreshed = await apiFetch<DominoDependenciesResponse>(`/domino/dependencies?district_code=${districtCode}`);
+      setDomino(refreshed);
     } catch (e) {
       setDominoMsg(`Validation requires Officer/Collector sign-in: ${(e as Error).message}`);
     }
@@ -160,7 +168,7 @@ export default function DigitalTwinMap({ districtCode, token, twinData }: Props)
                 <div className="text-xl font-semibold text-rose-300">{cascade.estimated_exposed_population.toLocaleString()}</div>
                 <div className="mt-1 text-slate-400">Depts: {cascade.affected_departments.join(", ")}</div>
               </div>
-              {cascade.affected_assets.map((aa: any) => (
+              {cascade.affected_assets.map((aa) => (
                 <div key={aa.asset_id} className="rounded-xl border border-slate-800 bg-navy-950/70 p-3">
                   <div className="flex justify-between">
                     <span className="font-medium text-slate-200">Hop {aa.cascade_hop}: {aa.name}</span>
@@ -182,7 +190,7 @@ export default function DigitalTwinMap({ districtCode, token, twinData }: Props)
             <h3 className="text-sm font-semibold text-slate-100 sm:text-base">Cross-Department Domino Effect Detector</h3>
           </div>
           {dominoMsg && <div className="rounded-lg bg-tealpulse-500/10 px-3 py-1.5 text-xs text-tealpulse-300">{dominoMsg}</div>}
-          {domino?.dependencies?.map((d: any) => (
+          {domino?.dependencies?.map((d) => (
             <div key={d.id} className="rounded-xl border border-slate-800 bg-navy-950 p-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-tealpulse-400">{d.source_dept} → {d.target_dept} ({Math.round(d.confidence * 100)}%)</span>
@@ -205,7 +213,7 @@ export default function DigitalTwinMap({ districtCode, token, twinData }: Props)
           </div>
           <p className="text-xs text-slate-400">{silent?.guardrail}</p>
           {silent?.silent_failure_candidates?.length ? (
-            silent.silent_failure_candidates.map((sf: any) => (
+            silent.silent_failure_candidates.map((sf) => (
               <div key={sf.block_code} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
                 <div className="flex justify-between font-semibold text-amber-300">
                   <span>{sf.block_name} ({sf.district_code})</span>
@@ -219,7 +227,7 @@ export default function DigitalTwinMap({ districtCode, token, twinData }: Props)
             ))
           ) : (
             <div className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-400">
-              No silent failure anomalies detected for {districtCode}.
+              {!silent ? "Checking operational indicators..." : `No silent failure anomalies detected for ${districtCode || "selected district"}.`}
             </div>
           )}
         </div>
