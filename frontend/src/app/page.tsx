@@ -22,7 +22,10 @@ import {
   Compass,
   Sun,
   Moon,
+  LogIn,
+  LogOut,
 } from "lucide-react";
+import LoginModal from "@/components/LoginModal";
 import { apiFetch } from "@/lib/api";
 import type { CommandOverview, RootCauseGraphResponse, UserSession } from "@/types";
 import CommandDashboard from "@/components/CommandDashboard";
@@ -97,15 +100,17 @@ const DISTRICT_BLOCKS: Record<string, { code: string; label: string }[]> = {
 };
 
 const DEMO_ROLES = [
-  { username: "collector_bpl", label: "Collector" },
-  { username: "phe_officer", label: "PHE Officer" },
-  { username: "field_eng_klr", label: "Engineer" },
-  { username: "gov_auditor", label: "Auditor" },
+  { username: "collector_bpl", role: "collector", label: "Collector" },
+  { username: "phe_officer", role: "dept_officer", label: "PHE Officer" },
+  { username: "field_eng_klr", role: "field_engineer", label: "Engineer" },
+  { username: "policy_analyst", role: "analyst", label: "Analyst" },
+  { username: "gov_auditor", role: "auditor", label: "Auditor" },
 ];
 
 export default function CivicPulseApp() {
   const [tab, setTab] = useState<TabKey>("command");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [loginOpen, setLoginOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -183,12 +188,22 @@ export default function CivicPulseApp() {
   }, [loadAll]);
 
   async function signInAs(username: string) {
-    const res = await apiFetch<{ access_token: string; user: UserSession }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password: "demo123" }),
-    });
-    setToken(res.access_token);
-    setUser(res.user);
+    try {
+      const res = await apiFetch<{ access_token: string; user: UserSession }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password: "demo123" }),
+      });
+      setToken(res.access_token);
+      setUser(res.user);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError((err as Error).message || "Sign-in failed");
+    }
+  }
+
+  function signOut() {
+    setToken(null);
+    setUser(null);
   }
 
   async function runInvestigator() {
@@ -289,17 +304,28 @@ export default function CivicPulseApp() {
         ))}
       </nav>
 
-      <div className="mt-4 rounded-xl border border-slate-800/80 bg-navy-950/90 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-          <UserCheck className="h-3.5 w-3.5 text-tealpulse-400" />
-          <span>Role Switcher</span>
+      <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-navy-950/90 p-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <UserCheck className="h-3.5 w-3.5 text-tealpulse-400" />
+            <span>RBAC Session</span>
+          </div>
+          {user && (
+            <button
+              type="button"
+              onClick={signOut}
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-rose-400 hover:underline"
+            >
+              <LogOut className="h-3 w-3" /> Sign Out
+            </button>
+          )}
         </div>
         <div className="mt-1 truncate text-[11px] text-slate-400" aria-live="polite">
           {user ? `${user.full_name} · ${user.role}` : "Read-Only Viewer"}
         </div>
         <div className="mt-2.5 grid grid-cols-2 gap-1.5">
           {DEMO_ROLES.map((r) => {
-            const isCurrent = user?.role === r.username.split("_")[0] || (r.username === "gov_auditor" && user?.role === "auditor");
+            const isCurrent = user?.role === r.role;
             return (
               <button
                 key={r.username}
@@ -307,7 +333,7 @@ export default function CivicPulseApp() {
                 onClick={() => signInAs(r.username)}
                 className={`min-h-[34px] rounded-lg px-2 py-1.5 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400 ${
                   isCurrent
-                    ? "bg-tealpulse-500 text-navy-950 font-semibold"
+                    ? "bg-tealpulse-500 text-white dark:text-navy-950 font-semibold"
                     : "bg-navy-800 text-slate-200 hover:bg-navy-700"
                 }`}
               >
@@ -315,6 +341,16 @@ export default function CivicPulseApp() {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              setLoginOpen(true);
+              onSelect?.();
+            }}
+            className="min-h-[34px] rounded-lg border border-tealpulse-500/40 bg-tealpulse-500/10 px-2 py-1.5 text-[11px] font-medium text-tealpulse-400 hover:bg-tealpulse-500/20"
+          >
+            Login Form...
+          </button>
         </div>
       </div>
     </>
@@ -359,9 +395,13 @@ export default function CivicPulseApp() {
           >
             {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
           </button>
-          <span className="rounded-lg border border-slate-200 dark:border-slate-800 bg-navy-950 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-300">
-            {user ? user.role : "Viewer"}
-          </span>
+          <button
+            type="button"
+            onClick={() => setLoginOpen(true)}
+            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-navy-950 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+          >
+            {user ? user.role : "Sign In"}
+          </button>
           <span aria-live="polite" className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-navy-950 px-2.5 py-1.5 text-[11px] text-tealpulse-300">
             <Bell className="h-3.5 w-3.5" />
             {notifications.length}
@@ -421,6 +461,14 @@ export default function CivicPulseApp() {
                   <Bell className="h-3.5 w-3.5" />
                   <span>{notifications.length} Alerts</span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(true)}
+                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-tealpulse-500/40 bg-tealpulse-500/10 px-3 text-xs font-medium text-tealpulse-300 hover:bg-tealpulse-500/20 md:inline-flex"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>{user ? user.role : "Sign In"}</span>
+                </button>
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -642,6 +690,16 @@ export default function CivicPulseApp() {
           </div>
         </div>
       </main>
+
+      <LoginModal
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onSuccess={(tok, usr) => {
+          setToken(tok);
+          setUser(usr);
+          setLoadError(null);
+        }}
+      />
     </div>
   );
 }
