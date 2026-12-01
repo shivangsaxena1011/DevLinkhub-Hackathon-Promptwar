@@ -4,7 +4,7 @@
 
 > *"Don't just resolve complaints. Eliminate the reasons they happen."*
 
-[![Live Frontend](https://img.shields.io/badge/Live%20Demo-Vercel%20Frontend-0D9488?style=for-the-badge)](https://frontend-dun-delta-zzbb3bjpkv.vercel.app)
+[![Live Frontend](https://img.shields.io/badge/Live%20Demo-Vercel%20Frontend-0D9488?style=for-the-badge)](https://devlinkhub-hackathon-promptwar.vercel.app)
 [![FastAPI Docs](https://img.shields.io/badge/API%20Docs-Swagger%20UI-1E293B?style=for-the-badge)](https://backend-beryl-pi.vercel.app/docs)
 
 ---
@@ -68,7 +68,7 @@ Officer Decision (Human-in-the-Loop) ──────────────�
 
 ## Live Demo & Interactive Walkthrough
 
-- **Web Application:** https://frontend-dun-delta-zzbb3bjpkv.vercel.app
+- **Web Application:** https://devlinkhub-hackathon-promptwar.vercel.app
 - **API & Swagger Docs:** https://backend-beryl-pi.vercel.app/docs
 
 ### Demo Accounts (Password: `demo123` or use the one-click Role Switcher)
