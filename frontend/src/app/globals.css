@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #050B16;
+  color: #E2E8F0;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.panel-card {
+  @apply rounded-xl border border-slate-800/80 bg-navy-900/90 backdrop-blur-sm shadow-lg;
+}
+
+.badge-synthetic {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-tealpulse-500/40 bg-tealpulse-500/10 px-2.5 py-0.5 text-xs font-medium text-tealpulse-400;
+}

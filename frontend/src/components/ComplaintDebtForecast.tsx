@@ -1,0 +1,114 @@
+"use client";
+
+import React from "react";
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+
+export default function ComplaintDebtForecast({ data }: { data: any }) {
+  if (!data) return <div className="p-6 text-slate-400">Loading Complaint Debt Predictor...</div>;
+
+  const combined = [
+    ...data.history.slice(-20).map((h: any) => ({
+      date: h.date.slice(5),
+      actual: h.actual_grievances,
+      predicted: null,
+      upper_95: null,
+      lower_95: null,
+    })),
+    ...data.forecast.map((f: any) => ({
+      date: f.date.slice(5),
+      actual: null,
+      predicted: f.predicted_grievances,
+      upper_95: f.upper_95,
+      lower_95: f.lower_95,
+    })),
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+        <strong>Forecast Notice:</strong> {data.disclaimer}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div className="panel-card p-4">
+          <div className="text-xs text-slate-400">Projected {data.horizon_days}-Day Complaint Debt</div>
+          <div className="mt-1 text-2xl font-semibold text-tealpulse-400">{data.projected_complaint_debt_total}</div>
+          <div className="text-xs text-slate-400">Risk Tier: {data.risk_tier}</div>
+        </div>
+        <div className="panel-card p-4">
+          <div className="text-xs text-slate-400">Chronological Validation MAE</div>
+          <div className="mt-1 text-2xl font-semibold text-slate-100">{data.validation.mae}</div>
+          <div className="text-xs text-slate-400">RMSE: {data.validation.rmse} · MAPE: {data.validation.mape_pct}%</div>
+        </div>
+        <div className="panel-card p-4">
+          <div className="text-xs text-slate-400">Data Quality Score</div>
+          <div className="mt-1 text-2xl font-semibold text-emerald-400">{Math.round(data.data_quality.score * 100)}%</div>
+          <div className="text-xs text-slate-400">Status: {data.data_quality.status}</div>
+        </div>
+        <div className="panel-card p-4">
+          <div className="text-xs text-slate-400">Early Warning Triggers</div>
+          <div className="mt-1 text-2xl font-semibold text-rose-400">{data.early_warning_signals.length}</div>
+          <div className="text-xs text-slate-400">Zero-leakage expanding window</div>
+        </div>
+      </div>
+
+      <div className="panel-card p-5">
+        <h3 className="text-base font-semibold text-slate-100">
+          Observed Grievances & {data.horizon_days}-Day Risk Forecast (with 95% Uncertainty Band)
+        </h3>
+        <div className="mt-4 h-72 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={combined}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+              <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
+              <YAxis stroke="#64748B" tick={{ fontSize: 11 }} />
+              <Tooltip contentStyle={{ backgroundColor: "#081224", borderColor: "#1E293B" }} />
+              <Area type="monotone" dataKey="upper_95" stroke="none" fill="#14B8A6" fillOpacity={0.14} name="95% Upper" />
+              <Line type="monotone" dataKey="actual" stroke="#94A3B8" strokeWidth={2} dot={false} name="Observed" />
+              <Line type="monotone" dataKey="predicted" stroke="#2DD4BF" strokeWidth={2.5} strokeDasharray="5 5" name="Risk Forecast" />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="panel-card p-5">
+          <h4 className="mb-3 text-sm font-semibold text-slate-100">Explainable Feature Attributions</h4>
+          <div className="space-y-2.5 text-xs">
+            {data.feature_explanations.map((f: any) => (
+              <div key={f.feature} className="rounded-lg bg-navy-950 p-3">
+                <div className="flex justify-between">
+                  <span className="text-slate-200">{f.feature}</span>
+                  <span className="font-mono text-tealpulse-400">{f.contribution_share_pct}% share</span>
+                </div>
+                <div className="mt-1 text-slate-400">
+                  Latest value: {f.latest_value} · Coef: {f.coefficient} ({f.direction})
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="panel-card p-5">
+          <h4 className="mb-3 text-sm font-semibold text-slate-100">Active Early Warning Signals</h4>
+          <div className="space-y-2.5 text-xs">
+            {data.early_warning_signals.map((w: any, i: number) => (
+              <div key={i} className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3">
+                <div className="font-semibold text-rose-300">[{w.severity}] {w.signal}</div>
+                <div className="mt-1 text-slate-200">{w.detail}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

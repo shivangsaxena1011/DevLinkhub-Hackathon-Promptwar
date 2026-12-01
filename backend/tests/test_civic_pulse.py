@@ -1,0 +1,221 @@
+"""Comprehensive Unit, Integration, and End-to-End 12-Step Demo Test Suite for CIVIC PULSE.
+
+Runs cleanly with either `python3 -m unittest discover -s tests -v` or `pytest -v`.
+"""
+
+import unittest
+from fastapi.testclient import TestClient
+
+from app.core.pii import redact_pii
+from app.data.seed import seed_database
+from app.main import app
+
+
+class TestCivicPulsePlatform(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        seed_database(force=True)
+        cls.client = TestClient(app)
+
+    def _login(self, username: str) -> dict:
+        r = self.client.post("/api/v1/auth/login", json={"username": username, "password": "demo123"})
+        self.assertEqual(r.status_code, 200)
+        token = r.json()["access_token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    def test_01_health_and_static_ui(self) -> None:
+        r = self.client.get("/health")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["mode"], "SYNTHETIC_DEMO")
+
+        ui = self.client.get("/")
+        self.assertEqual(ui.status_code, 200)
+        self.assertIn("CIVIC PULSE", ui.text)
+
+    def test_02_pii_redaction_hindi_and_english(self) -> None:
+        raw = "श्री रमेश शर्मा, कॉल 9826012345, Aadhaar 1234 5678 9012, email test@mp.gov.in"
+        redacted, count = redact_pii(raw)
+        self.assertGreaterEqual(count, 4)
+        self.assertNotIn("9826012345", redacted)
+        self.assertNotIn("1234 5678 9012", redacted)
+        self.assertNotIn("test@mp.gov.in", redacted)
+        self.assertIn("[REDACTED_PHONE]", redacted)
+        self.assertIn("[REDACTED_GOV_ID]", redacted)
+        self.assertIn("[REDACTED_EMAIL]", redacted)
+
+    def test_03_rbac_enforcement(self) -> None:
+        # Unauthenticated cannot review hypotheses
+        r_unauth = self.client.post(
+            "/api/v1/root-cause/hypotheses/HYP-BPL-KLR-01/review",
+            json={"decision": "accepted", "officer_notes": "Unauthorized attempt"},
+        )
+        self.assertEqual(r_unauth.status_code, 401)
+
+        # Analyst cannot review hypotheses (forbidden)
+        analyst_hdr = self._login("policy_analyst")
+        r_forbid = self.client.post(
+            "/api/v1/root-cause/hypotheses/HYP-BPL-KLR-01/review",
+            json={"decision": "accepted", "officer_notes": "Analyst attempt"},
+            headers=analyst_hdr,
+        )
+        self.assertEqual(r_forbid.status_code, 403)
+
+    def test_04_multilingual_clustering_and_duplicates(self) -> None:
+        r = self.client.get("/api/v1/grievances/clusters?district_code=BPL&department_code=PHE")
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertGreater(data["total_analyzed"], 50)
+        self.assertGreater(data["near_duplicate_pairs"], 0)
+        klr = next(c for c in data["clusters"] if c["block_code"] == "BPL-KLR")
+        self.assertIn("hi", klr["languages"])
+        self.assertIn("en", klr["languages"])
+
+    def test_05_root_cause_graph_ground_truth_separation(self) -> None:
+        r = self.client.get("/api/v1/root-cause/graph?district_code=BPL&block_code=BPL-KLR&department_code=PHE")
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        corrs = data["signal_correlations"]
+        # Planted ground truth: pump_downtime & power_outage strongly correlate; staff_shortage distractor is weak
+        self.assertGreater(corrs["pump_downtime"]["pearson_r_lag0"], 0.70)
+        self.assertGreater(corrs["power_outage"]["pearson_r_lag1"], 0.55)
+        self.assertLess(corrs["staff_shortage"]["pearson_r_lag0"], 0.25)
+        self.assertEqual(len(data["hypotheses"]), 3)
+
+    def test_06_digital_twin_cascading_failure(self) -> None:
+        r = self.client.post(
+            "/api/v1/digital-twin/simulate-cascade",
+            json={"district_code": "BPL", "trigger_asset_id": "AST-FDR-BPL-07", "severity_drop": 0.85},
+        )
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertTrue(data["is_hypothetical_simulation"])
+        self.assertIn("NOT connected to live", data["simulation_disclaimer"])
+        asset_ids = [a["asset_id"] for a in data["affected_assets"]]
+        self.assertIn("AST-PMP-KLR-04", asset_ids)
+        self.assertIn("AST-OHT-KLR-02", asset_ids)
+        self.assertIn("AST-PHC-KLR-01", asset_ids)
+
+    def test_07_complaint_debt_chronological_validation(self) -> None:
+        r = self.client.get("/api/v1/forecast/complaint-debt?district_code=BPL&block_code=BPL-KLR&department_code=PHE&horizon_days=14")
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(len(data["forecast"]), 14)
+        self.assertIn("zero future leakage", data["validation"]["method"].lower())
+        self.assertGreater(data["validation"]["train_days"], 10)
+        self.assertGreater(data["forecast"][0]["upper_95"], data["forecast"][0]["lower_95"])
+        self.assertGreaterEqual(len(data["early_warning_signals"]), 1)
+
+    def test_08_six_agent_evidence_backed_investigator(self) -> None:
+        r = self.client.post(
+            "/api/v1/investigator/run",
+            json={"district_code": "BPL", "block_code": "BPL-KLR", "department_code": "PHE"},
+        )
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(len(data["agents"]), 6)
+        for agent in data["agents"]:
+            self.assertIn("limitations", agent)
+            self.assertIn("next_steps", agent)
+
+    def test_09_csv_import_validation_and_pii_redaction(self) -> None:
+        collector_hdr = self._login("collector_bpl")
+        csv_payload = (
+            "submitted_at,district_code,block_code,department_code,service_type,language,text,is_repeat,sla_violated\n"
+            "2026-12-01T10:00:00+00:00,BPL,BPL-KLR,PHE,irregular_water_supply,en,\"No water in Kolar. Call 9826055443\",1,1\n"
+            "2026-12-01T10:05:00+00:00,BPL,INVALID-BLK,PHE,irregular_water_supply,en,\"Bad block row\",0,0\n"
+        )
+        r = self.client.post(
+            "/api/v1/ingestion/csv",
+            json={"dataset_type": "grievances", "csv_content": csv_payload, "provenance_label": "UNIT_TEST_CSV"},
+            headers=collector_hdr,
+        )
+        self.assertEqual(r.status_code, 200)
+        res = r.json()
+        self.assertEqual(res["rows_inserted"], 1)
+        self.assertEqual(res["rows_rejected"], 1)
+        self.assertGreaterEqual(res["pii_tokens_redacted"], 1)
+
+    def test_10_end_to_end_12_step_water_supply_demo_workflow(self) -> None:
+        """Full E2E verification of the flagship Bhopal Irregular Water Supply demonstration."""
+        collector_hdr = self._login("collector_bpl")
+        phe_hdr = self._login("phe_officer")
+
+        # Step A: Officer accepts strongest root-cause hypothesis
+        r_rev = self.client.post(
+            "/api/v1/root-cause/hypotheses/HYP-BPL-KLR-01/review",
+            json={"decision": "accepted", "officer_notes": "Confirmed pump bearing wear and feeder voltage drop."},
+            headers=phe_hdr,
+        )
+        self.assertEqual(r_rev.status_code, 200)
+        self.assertEqual(r_rev.json()["officer_status"], "accepted")
+
+        # Step B: Officer compares What-If presets and saves Combined Intervention scenario
+        r_cmp = self.client.get("/api/v1/what-if/compare?district_code=BPL&block_code=BPL-KLR&department_code=PHE")
+        self.assertEqual(r_cmp.status_code, 200)
+        self.assertEqual(len(r_cmp.json()["scenarios"]), 3)
+
+        r_sim = self.client.post(
+            "/api/v1/what-if/simulate",
+            json={
+                "district_code": "BPL",
+                "block_code": "BPL-KLR",
+                "department_code": "PHE",
+                "intervention_type": "combined_intervention",
+                "horizon_days": 14,
+                "save_scenario": True,
+            },
+            headers=phe_hdr,
+        )
+        self.assertEqual(r_sim.status_code, 200)
+        scn_id = r_sim.json()["id"]
+        self.assertTrue(r_sim.json()["saved"])
+
+        # Step C: Promote saved scenario to Intervention Impact Ledger (status = proposed)
+        r_prom = self.client.post(
+            f"/api/v1/what-if/scenarios/{scn_id}/promote",
+            json={"responsible_role": "Executive Engineer (PHE Bhopal)"},
+            headers=phe_hdr,
+        )
+        self.assertEqual(r_prom.status_code, 200)
+        int_id = r_prom.json()["id"]
+        self.assertEqual(r_prom.json()["status"], "proposed")
+
+        # Step D: PHE Officer CANNOT self-approve (only District Collector can approve)
+        r_bad_app = self.client.post(
+            f"/api/v1/ledger/interventions/{int_id}/approve",
+            json={"approve": True, "notes": "Self-approval attempt"},
+            headers=phe_hdr,
+        )
+        self.assertEqual(r_bad_app.status_code, 403)
+
+        # Step E: District Collector approves intervention
+        r_app = self.client.post(
+            f"/api/v1/ledger/interventions/{int_id}/approve",
+            json={"approve": True, "notes": "Collector sign-off granted for joint PHE-DISCOM work."},
+            headers=collector_hdr,
+        )
+        self.assertEqual(r_app.status_code, 200)
+        self.assertEqual(r_app.json()["status"], "approved")
+
+        # Step F: Ingest post-intervention simulated observation window & verify DiD outcome
+        r_obs = self.client.post(
+            f"/api/v1/ledger/interventions/{int_id}/observe",
+            json={"observation_mode": "simulated_success"},
+            headers=phe_hdr,
+        )
+        self.assertEqual(r_obs.status_code, 200)
+        obs_data = r_obs.json()
+        self.assertEqual(obs_data["status"], "verified")
+        self.assertEqual(obs_data["outcome_verdict"], "MEASURABLE_IMPROVEMENT")
+        self.assertLess(obs_data["did_evaluation"]["did_net_effect_daily_grievances"], -1.5)
+
+        # Step G: Verify immutable audit log captured the workflow
+        r_aud = self.client.get("/api/v1/audit/logs?limit=20", headers=collector_hdr)
+        self.assertEqual(r_aud.status_code, 200)
+        actions = {a["action"] for a in r_aud.json()}
+        self.assertIn("INTERVENTION_APPROVED", actions)
+        self.assertIn("RECORD_POST_OBSERVATION", actions)
+
+
+if __name__ == "__main__":
+    unittest.main()

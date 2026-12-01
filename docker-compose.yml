@@ -1,0 +1,33 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: civicpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local}
+      POSTGRES_DB: civicpulse
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./backend/db/schema_postgis.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      CIVIC_PULSE_JWT_SECRET: ${CIVIC_PULSE_JWT_SECRET:-change_me_in_production}
+      DATABASE_URL: postgresql://civicpulse:${POSTGRES_PASSWORD:-change_me_local}@db:5432/civicpulse
+      CIVIC_PULSE_LLM_PROVIDER: ${CIVIC_PULSE_LLM_PROVIDER:-local_grounded}
+    depends_on:
+      - db
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    depends_on:
+      - backend

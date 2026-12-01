@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CIVIC PULSE — Government Service Failure Intelligence</title>
+  <style>
+    :root {
+      --navy-950: #050b16; --navy-900: #081224; --navy-800: #0e1c36;
+      --border: #1e293b; --teal: #14b8a6; --teal-lt: #2dd4bf;
+      --text: #e2e8f0; --muted: #94a3b8; --rose: #fb7185; --amber: #fbbf24; --green: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--navy-950); color: var(--text); font-family: Inter, system-ui, sans-serif; display: flex; min-height: 100vh; }
+    aside { width: 245px; background: var(--navy-900); border-right: 1px solid var(--border); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    main { flex: 1; padding: 20px 24px; overflow-y: auto; }
+    .brand { font-size: 18px; font-weight: 700; color: var(--teal-lt); letter-spacing: 0.05em; }
+    .sub { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+    .nav-btn { width: 100%; text-align: left; background: transparent; color: var(--text); border: 1px solid transparent; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .nav-btn.active, .nav-btn:hover { background: rgba(20,184,166,0.14); border-color: rgba(20,184,166,0.35); color: var(--teal-lt); }
+    .banner { background: rgba(20,184,166,0.1); border: 1px solid rgba(20,184,166,0.35); color: #99f6e4; padding: 10px 14px; border-radius: 8px; font-size: 12px; margin-bottom: 16px; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    select, input, textarea { background: var(--navy-900); color: var(--text); border: 1px solid var(--border); padding: 7px 10px; border-radius: 7px; font-size: 12px; }
+    .btn { background: var(--teal); color: #042f2e; font-weight: 600; border: none; padding: 8px 13px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+    .btn.secondary { background: var(--navy-800); color: var(--text); border: 1px solid var(--border); }
+    .grid { display: grid; gap: 14px; }
+    .g4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .g2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+    .card { background: var(--navy-900); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi-val { font-size: 28px; font-weight: 700; color: var(--teal-lt); margin-top: 6px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); text-transform: uppercase; font-size: 11px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .CRITICAL { background: rgba(251,113,133,0.15); color: var(--rose); }
+    .ELEVATED { background: rgba(251,191,36,0.15); color: var(--amber); }
+    .STABLE, .MEASURABLE_IMPROVEMENT { background: rgba(52,211,153,0.15); color: var(--green); }
+    .role-box { margin-top: auto; background: var(--navy-950); border: 1px solid var(--border); padding: 10px; border-radius: 8px; font-size: 11px; }
+    .role-box button { margin: 4px 4px 0 0; padding: 4px 7px; font-size: 11px; }
+    @media (max-width: 780px) { body { flex-direction: column; } aside { width: 100%; } }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">CIVIC PULSE</div>
+    <div class="sub">Don't just resolve complaints. Eliminate the reasons they happen.</div>
+    <button class="nav-btn active" onclick="switchTab('command', this)">1. Command Intelligence Centre</button>
+    <button class="nav-btn" onclick="switchTab('root_cause', this)">2. Civic Root-Cause Graph</button>
+    <button class="nav-btn" onclick="switchTab('digital_twin', this)">3. Service Failure Digital Twin</button>
+    <button class="nav-btn" onclick="switchTab('forecast', this)">4. Complaint Debt Predictor</button>
+    <button class="nav-btn" onclick="switchTab('what_if', this)">5. What-If Intervention Lab</button>
+    <button class="nav-btn" onclick="switchTab('investigator', this)">6. 6-Agent AI Investigator</button>
+    <button class="nav-btn" onclick="switchTab('ledger', this)">7. Intervention Impact Ledger</button>
+    <button class="nav-btn" onclick="switchTab('governance', this)">8. CSV Import & Audit Log</button>
+    <div class="role-box">
+      <div style="font-weight:600">Officer Session (RBAC)</div>
+      <div id="roleStatus" class="muted" style="margin-top:3px">Read-Only Demo Viewer</div>
+      <button class="btn" onclick="login('collector_bpl')">Collector</button>
+      <button class="btn secondary" onclick="login('phe_officer')">PHE Officer</button>
+      <button class="btn secondary" onclick="login('field_eng_klr')">Engineer</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="banner">
+      <strong>SYNTHETIC DEMONSTRATION MODE (MADHYA PRADESH):</strong> All records, district infrastructure topologies, forecasts, and counterfactual simulations are synthetic demo data—not live Government of Madhya Pradesh infrastructure.
+    </div>
+    <div class="topbar">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="districtSel" onchange="refresh()">
+          <option value="BPL">Bhopal (Flagship Water Demo)</option>
+          <option value="ALL">All MP Demo Districts</option>
+          <option value="IND">Indore</option>
+          <option value="GWL">Gwalior</option>
+          <option value="JBP">Jabalpur</option>
+        </select>
+        <select id="deptSel" onchange="refresh()">
+          <option value="PHE">PHE (Water Supply)</option>
+          <option value="ALL">All Departments</option>
+          <option value="ENERGY">MP Power</option>
+          <option value="HEALTH">Public Health</option>
+          <option value="FOOD">Food & PDS</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="searchBox" placeholder="Search pump, Kolar, पानी..." onkeydown="if(event.key==='Enter') runSearch()" />
+        <button class="btn secondary" onclick="runSearch()">Search</button>
+      </div>
+    </div>
+    <div id="content">Loading live intelligence from FastAPI backend...</div>
+  </main>
+
+  <script>
+    let currentTab = 'command';
+    let token = null;
+    let savedScenarioId = null;
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const r = await fetch('/api/v1' + path, { ...opts, headers });
+      if (!r.ok) { const e = await r.json().catch(() => ({ detail: r.statusText })); throw new Error(e.detail); }
+      return r.json();
+    }
+
+    async function login(username) {
+      const res = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password: 'demo123' }) });
+      token = res.access_token;
+      document.getElementById('roleStatus').textContent = res.user.full_name + ' (' + res.user.role + ')';
+      refresh();
+    }
+
+    function switchTab(t, btn) {
+      currentTab = t;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      refresh();
+    }
+
+    async function runSearch() {
+      const q = document.getElementById('searchBox').value.trim();
+      if (q.length < 2) return;
+      const res = await api('/command/search?q=' + encodeURIComponent(q));
+      alert(`Search "${q}": ${res.hypotheses.length} hypotheses, ${res.assets.length} assets, ${res.grievances.length} grievances.`);
+    }
+
+    async function refresh() {
+      const d = document.getElementById('districtSel').value;
+      const dept = document.getElementById('deptSel').value;
+      const dReal = d === 'ALL' ? 'BPL' : d;
+      const deptReal = dept === 'ALL' ? 'PHE' : dept;
+      const block = dReal === 'BPL' ? 'BPL-KLR' : dReal === 'IND' ? 'IND-RAU' : dReal === 'GWL' ? 'GWL-MOR' : 'JBP-RNJ';
+      const el = document.getElementById('content');
+
+      try {
+        if (currentTab === 'command') {
+          const ov = await api(`/command/overview?district_code=${d}&department_code=${dept}`);
+          el.innerHTML = `
+            <div class="grid g4">
+              <div class="card"><div class="muted">TOTAL GRIEVANCES (SYNTHETIC)</div><div class="kpi-val">${ov.kpis.total_grievances}</div><div class="muted">${ov.kpis.repeat_rate_pct}% repeat rate</div></div>
+              <div class="card"><div class="muted">OPERATIONAL SIGNALS</div><div class="kpi-val">${ov.kpis.operational_signals}</div><div class="muted">${ov.kpis.total_outage_hours}h total downtime</div></div>
+              <div class="card"><div class="muted">SLA VIOLATIONS</div><div class="kpi-val">${ov.kpis.sla_violation_rate_pct}%</div><div class="muted">${ov.kpis.pending_hypotheses} pending hypotheses</div></div>
+              <div class="card"><div class="muted">PII TOKENS REDACTED</div><div class="kpi-val">${ov.kpis.pii_redacted_tokens}</div><div class="muted">Auto-scrubbed at ingestion</div></div>
+            </div>
+            <div class="card" style="margin-top:16px">
+              <h3>Emerging Service Failure Hotspots (Aggregated Geographies)</h3>
+              <table>
+                <thead><tr><th>Location</th><th>Risk</th><th>Grievances</th><th>Signals</th><th>SLA Breaches</th></tr></thead>
+                <tbody>${ov.hotspots.map(h => `<tr><td>${h.block_name}, ${h.district_name} ${h.is_control_area ? '<span class="pill">CONTROL</span>' : ''}</td><td><span class="pill ${h.risk_tier}">${h.risk_tier} (${h.risk_score})</span></td><td>${h.grievance_count}</td><td>${h.signal_count}</td><td>${h.sla_violations}</td></tr>`).join('')}</tbody>
+              </table>
+            </div>`;
+        } else if (currentTab === 'root_cause') {
+          const rc = await api(`/root-cause/graph?district_code=${dReal}&block_code=${block}&department_code=${deptReal}`);
+          el.innerHTML = `
+            <div class="card" style="margin-bottom:14px"><h3>Civic Root-Cause Graph — ${rc.location_label}</h3><p class="muted" style="margin-top:4px">${rc.epistemic_warning}</p>
+            <table><thead><tr><th>Signal Type</th><th>Events</th><th>Lag-0 r</th><th>Lag-1 r (Precedence)</th><th>Epistemic Label</th></tr></thead>
+            <tbody>${Object.entries(rc.signal_correlations).map(([k, v]) => `<tr><td>${k}</td><td>${v.event_count}</td><td>${v.pearson_r_lag0}</td><td>${v.pearson_r_lag1}</td><td>${v.epistemic_label}</td></tr>`).join('')}</tbody></table></div>
+            <div class="grid g2">${rc.hypotheses.map(h => `
+              <div class="card">
+                <div style="display:flex;justify-content:space-between"><strong>${h.id}: ${h.title}</strong><span class="pill STABLE">${Math.round(h.confidence_score*100)}%</span></div>
+                <p class="muted" style="margin:6px 0">${h.description}</p>
+                <div class="muted">Status: <strong>${h.causal_status}</strong> | Officer: <strong>${h.officer_status}</strong></div>
+                <div style="margin-top:8px"><button class="btn" onclick="reviewHyp('${h.id}','accepted')">Accept</button> <button class="btn secondary" onclick="reviewHyp('${h.id}','rejected')">Reject</button></div>
+              </div>`).join('')}</div>`;
+        } else if (currentTab === 'digital_twin') {
+          const tw = await api(`/digital-twin/district/${dReal}`);
+          el.innerHTML = `<div class="card"><h3>Service Failure Digital Twin — ${dReal}</h3><p class="muted" style="margin:6px 0">${tw.simulation_disclaimer}</p>
+            <div class="grid g2" style="margin-top:12px">${tw.assets.map(a => `
+              <div class="card" style="background:var(--navy-950)">
+                <div style="display:flex;justify-content:space-between"><strong>${a.asset_code} — ${a.name}</strong><span class="pill ${a.status==='failed'?'CRITICAL':'ELEVATED'}">${a.status}</span></div>
+                <div class="muted" style="margin:4px 0">Block ${a.block_code} · Health ${a.health_score}/100 · Lat/Lon ${a.lat}, ${a.lon}</div>
+                <button class="btn secondary" onclick="cascade('${dReal}','${a.id}')">Simulate Downstream Cascade</button>
+              </div>`).join('')}</div><div id="cascadeOut" style="margin-top:14px"></div></div>`;
+        } else if (currentTab === 'forecast') {
+          const fc = await api(`/forecast/complaint-debt?district_code=${dReal}&block_code=${block}&department_code=${deptReal}`);
+          el.innerHTML = `<div class="card"><h3>Complaint Debt Predictor — ${fc.location_label}</h3><p class="muted" style="margin:6px 0">${fc.disclaimer}</p>
+            <div class="grid g4" style="margin:12px 0">
+              <div class="card" style="background:var(--navy-950)"><div class="muted">14-DAY PROJECTED DEBT</div><div class="kpi-val">${fc.projected_complaint_debt_total}</div></div>
+              <div class="card" style="background:var(--navy-950)"><div class="muted">CHRONOLOGICAL MAE</div><div class="kpi-val">${fc.validation.mae}</div><div class="muted">MAPE ${fc.validation.mape_pct}%</div></div>
+              <div class="card" style="background:var(--navy-950)"><div class="muted">DATA QUALITY</div><div class="kpi-val">${Math.round(fc.data_quality.score*100)}%</div><div class="muted">${fc.data_quality.status}</div></div>
+              <div class="card" style="background:var(--navy-950)"><div class="muted">EARLY WARNINGS</div><div class="kpi-val">${fc.early_warning_signals.length}</div></div>
+            </div>
+            <h4>Feature Attributions</h4>
+            <table><thead><tr><th>Feature</th><th>Share %</th><th>Coefficient</th><th>Direction</th></tr></thead>
+            <tbody>${fc.feature_explanations.map(f => `<tr><td>${f.feature}</td><td>${f.contribution_share_pct}%</td><td>${f.coefficient}</td><td>${f.direction}</td></tr>`).join('')}</tbody></table></div>`;
+        } else if (currentTab === 'what_if') {
+          const wi = await api(`/what-if/compare?district_code=${dReal}&block_code=${block}&department_code=${deptReal}`);
+          el.innerHTML = `<div class="card"><h3>What-If Intervention Lab (Counterfactual Simulator)</h3><p class="muted" style="margin:6px 0">${wi.simulation_notice}</p>
+            <div class="grid g2" style="margin-top:12px">${wi.scenarios.map(s => `
+              <div class="card" style="background:var(--navy-950)">
+                <strong>${s.name}</strong>
+                <div class="kpi-val">-${s.summary_metrics.estimated_reduction_pct_p50}%</div>
+                <div class="muted">Est. Cost: ₹${s.estimated_cost_inr.toLocaleString()} · P10–P90 Prevented: ${s.summary_metrics.uncertainty_prevented_p10_to_p90.join('–')}</div>
+                <div style="margin-top:10px"><button class="btn" onclick="saveAndPromote('${dReal}','${block}','${deptReal}','${s.intervention_type}')">Save & Promote to Impact Ledger</button></div>
+              </div>`).join('')}</div></div>`;
+        } else if (currentTab === 'investigator') {
+          const inv = await api('/investigator/run', { method: 'POST', body: JSON.stringify({ district_code: dReal, block_code: block, department_code: deptReal }) });
+          el.innerHTML = `<div class="card" style="margin-bottom:14px"><h3>6-Agent Evidence-Backed AI Investigator (${inv.investigation_id})</h3><p style="margin-top:6px">${inv.orchestrator_synthesis}</p></div>
+            <div class="grid g2">${inv.agents.map(a => `<div class="card"><strong>${a.agent}</strong> <span class="pill STABLE">${a.status} (${Math.round(a.confidence*100)}%)</span><p class="muted" style="margin:6px 0">${a.summary}</p><div style="font-size:11px;color:var(--teal-lt)">Evidence: ${a.evidence_refs.join(', ') || 'None'}</div></div>`).join('')}</div>`;
+        } else if (currentTab === 'ledger') {
+          const items = await api('/ledger/interventions');
+          el.innerHTML = `<div class="grid">${items.map(it => `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between"><strong>${it.id}: ${it.title}</strong><span class="pill ${it.outcome_verdict}">${it.status.toUpperCase()} · ${it.outcome_verdict}</span></div>
+              <div class="muted" style="margin:6px 0">Block ${it.block_code} vs Control ${it.control_block_code || 'N/A'} · Cost ₹${Number(it.estimated_cost_inr).toLocaleString()}</div>
+              ${it.did_evaluation ? `<div style="margin:6px 0;color:var(--green);font-size:12px">DiD Evaluation: ${it.did_evaluation.explanation}</div>` : ''}
+              <div style="margin-top:8px">
+                ${it.status==='proposed' ? `<button class="btn" onclick="approveInt('${it.id}')">Approve (Collector)</button>` : ''}
+                ${it.status==='approved' ? `<button class="btn" onclick="observeInt('${it.id}','simulated_success')">Ingest Post-Observation (Improved)</button> <button class="btn secondary" onclick="observeInt('${it.id}','simulated_no_impact')">Ingest (No Impact)</button>` : ''}
+              </div>
+            </div>`).join('')}</div>`;
+        } else if (currentTab === 'governance') {
+          const logs = await api('/audit/logs?limit=25');
+          el.innerHTML = `<div class="card"><h3>Immutable Governance Audit Log</h3>
+            <table><thead><tr><th>Time</th><th>Actor</th><th>Role</th><th>Action</th><th>Resource</th></tr></thead>
+            <tbody>${logs.map(l => `<tr><td>${l.timestamp.slice(0,19)}</td><td>${l.actor_username}</td><td>${l.actor_role}</td><td>${l.action}</td><td>${l.resource_type}/${l.resource_id}</td></tr>`).join('')}</tbody></table></div>`;
+        }
+      } catch (err) {
+        el.innerHTML = `<div class="card" style="color:var(--rose)">Error: ${err.message}</div>`;
+      }
+    }
+
+    async function reviewHyp(id, decision) {
+      try {
+        await api(`/root-cause/hypotheses/${id}/review`, { method: 'POST', body: JSON.stringify({ decision, officer_notes: 'Reviewed in Command Centre.' }) });
+        refresh();
+      } catch (e) { alert('Sign in as Collector or PHE Officer first: ' + e.message); }
+    }
+
+    async function cascade(d, assetId) {
+      const res = await api('/digital-twin/simulate-cascade', { method: 'POST', body: JSON.stringify({ district_code: d, trigger_asset_id: assetId, severity_drop: 0.85 }) });
+      document.getElementById('cascadeOut').innerHTML = `<div class="banner"><strong>Simulated Cascade:</strong> ${res.affected_assets.length} dependent assets affected across ${res.affected_departments.join(', ')} (Est. exposed population: ${res.estimated_exposed_population.toLocaleString()}).</div>`;
+    }
+
+    async function saveAndPromote(d, b, dept, type) {
+      try {
+        const scn = await api('/what-if/simulate', { method: 'POST', body: JSON.stringify({ district_code: d, block_code: b, department_code: dept, intervention_type: type, save_scenario: true }) });
+        await api(`/what-if/scenarios/${scn.id}/promote`, { method: 'POST', body: JSON.stringify({ responsible_role: 'Executive Engineer (PHE Bhopal)' }) });
+        alert('Scenario saved & promoted to Intervention Impact Ledger (awaiting Collector approval).');
+        switchTab('ledger');
+      } catch (e) { alert('Sign in as Collector or PHE Officer first: ' + e.message); }
+    }
+
+    async function approveInt(id) {
+      try {
+        await api(`/ledger/interventions/${id}/approve`, { method: 'POST', body: JSON.stringify({ approve: true, notes: 'Approved by Collector.' }) });
+        refresh();
+      } catch (e) { alert('Requires Collector sign-in: ' + e.message); }
+    }
+
+    async function observeInt(id, mode) {
+      try {
+        await api(`/ledger/interventions/${id}/observe`, { method: 'POST', body: JSON.stringify({ observation_mode: mode }) });
+        refresh();
+      } catch (e) { alert(e.message); }
+    }
+
+    refresh();
+  </script>
+</body>
+</html>
