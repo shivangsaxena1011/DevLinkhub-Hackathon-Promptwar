@@ -12,6 +12,7 @@ from app.core.security import (
     get_client_ip,
     get_current_user,
     get_optional_user,
+    hash_password,
     require_roles,
     verify_password,
 )
@@ -173,6 +174,66 @@ def login(body: LoginRequest, request: Request) -> Dict[str, Any]:
 @router.get("/auth/me", tags=["Auth"])
 def get_me(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
     return user
+
+
+class DemoSignupRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=32, pattern="^[a-zA-Z0-9_]+$")
+    full_name: str = Field(..., min_length=2, max_length=80)
+    password: str = Field(..., min_length=6, max_length=64)
+    role: str = Field("analyst", pattern="^(collector|dept_officer|field_engineer|analyst|auditor)$")
+    department_code: Optional[str] = "PHE"
+    district_code: Optional[str] = "BPL"
+
+
+@router.post("/auth/signup", tags=["Auth"])
+def demo_signup(body: DemoSignupRequest, request: Request) -> Dict[str, Any]:
+    from datetime import datetime, timezone
+
+    with db_session() as conn:
+        existing = conn.execute("SELECT id FROM users WHERE username = ?", (body.username,)).fetchone()
+        if existing:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already exists")
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        pw_hash = hash_password(body.password)
+        conn.execute(
+            """
+            INSERT INTO users (username, full_name, role, department_code, district_code, password_hash, is_active, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+            """,
+            (body.username, body.full_name, body.role, body.department_code, body.district_code, pw_hash, now_iso),
+        )
+        token = create_access_token(
+            {
+                "sub": body.username,
+                "full_name": body.full_name,
+                "role": body.role,
+                "department_code": body.department_code,
+                "district_code": body.district_code,
+            }
+        )
+        log_audit(
+            conn,
+            actor_username=body.username,
+            actor_role=body.role,
+            action="DEMO_USER_SIGNUP",
+            resource_type="auth",
+            resource_id=body.username,
+            details={"role": body.role, "district_code": body.district_code},
+            ip_address=get_client_ip(request),
+        )
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "username": body.username,
+            "full_name": body.full_name,
+            "role": body.role,
+            "department_code": body.department_code,
+            "district_code": body.district_code,
+            "permissions": ROLE_PERMISSIONS.get(body.role, []),
+        },
+    }
 
 
 @router.get("/system/provenance", tags=["Governance"])

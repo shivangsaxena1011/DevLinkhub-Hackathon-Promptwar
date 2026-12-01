@@ -26,6 +26,7 @@ import {
   LogOut,
 } from "lucide-react";
 import LoginModal from "@/components/LoginModal";
+import AuthGate from "@/components/AuthGate";
 import { apiFetch } from "@/lib/api";
 import type { CommandOverview, RootCauseGraphResponse, UserSession } from "@/types";
 import CommandDashboard from "@/components/CommandDashboard";
@@ -137,7 +138,23 @@ export default function CivicPulseApp() {
 
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedToken = sessionStorage.getItem("civic-pulse-token");
+      const savedUser = sessionStorage.getItem("civic-pulse-user");
+      if (savedToken && savedUser) {
+        setToken(savedToken);
+        setUser(JSON.parse(savedUser));
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setAuthChecked(true);
+    }
+  }, []);
 
   const [overview, setOverview] = useState<CommandOverview | null>(null);
   const [rootCause, setRootCause] = useState<RootCauseGraphResponse | null>(null);
@@ -192,8 +209,21 @@ export default function CivicPulseApp() {
   }, [tab, district, block, department, days, token]);
 
   useEffect(() => {
+    if (!token) return;
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, token]);
+
+  const handleAuthenticated = useCallback((tok: string, usr: UserSession) => {
+    setToken(tok);
+    setUser(usr);
+    setLoadError(null);
+    try {
+      sessionStorage.setItem("civic-pulse-token", tok);
+      sessionStorage.setItem("civic-pulse-user", JSON.stringify(usr));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   async function signInAs(username: string) {
     try {
@@ -201,9 +231,7 @@ export default function CivicPulseApp() {
         method: "POST",
         body: JSON.stringify({ username, password: "demo123" }),
       });
-      setToken(res.access_token);
-      setUser(res.user);
-      setLoadError(null);
+      handleAuthenticated(res.access_token, res.user);
     } catch (err) {
       setLoadError((err as Error).message || "Sign-in failed");
     }
@@ -212,6 +240,12 @@ export default function CivicPulseApp() {
   function signOut() {
     setToken(null);
     setUser(null);
+    try {
+      sessionStorage.removeItem("civic-pulse-token");
+      sessionStorage.removeItem("civic-pulse-user");
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   async function runInvestigator() {
@@ -367,6 +401,14 @@ export default function CivicPulseApp() {
       </div>
     </>
   );
+
+  if (!authChecked) {
+    return <div className="flex min-h-screen items-center justify-center bg-navy-950 text-xs text-slate-400">Loading CIVIC PULSE...</div>;
+  }
+
+  if (!token || !user) {
+    return <AuthGate onAuthenticated={handleAuthenticated} />;
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-navy-950 text-slate-900 dark:text-slate-100 md:flex-row">

@@ -292,6 +292,29 @@ class TestCivicPulsePlatform(unittest.TestCase):
         self.assertEqual(r_priv.status_code, 200)
         self.assertEqual(r_priv.json()["status"], "PROTECTED")
 
+    def test_15_demo_signup_and_rbac_session(self) -> None:
+        r_dup = self.client.post(
+            "/api/v1/auth/signup",
+            json={"username": "collector_bpl", "full_name": "Dup", "password": "password123", "role": "analyst"},
+        )
+        self.assertEqual(r_dup.status_code, 409)
+
+        r_new = self.client.post(
+            "/api/v1/auth/signup",
+            json={"username": "demo_judge_01", "full_name": "Hackathon Judge", "password": "password123", "role": "analyst", "district_code": "BPL"},
+        )
+        self.assertEqual(r_new.status_code, 200)
+        data = r_new.json()
+        self.assertEqual(data["user"]["role"], "analyst")
+        hdr = {"Authorization": f"Bearer {data['access_token']}"}
+        # Analyst cannot approve interventions (RBAC 403)
+        r_forbid = self.client.post(
+            "/api/v1/ledger/interventions/INT-IND-001/approve",
+            json={"approve": True, "notes": "Unauthorized analyst attempt"},
+            headers=hdr,
+        )
+        self.assertEqual(r_forbid.status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main()
