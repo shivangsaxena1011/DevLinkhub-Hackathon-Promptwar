@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   LayoutDashboard,
   GitBranch,
@@ -104,6 +104,11 @@ export default function CivicPulseApp() {
   const [ledgerItems, setLedgerItems] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setInvestigatorData(null);
+  }, [district, block, department]);
 
   const loadAll = useCallback(async () => {
     setLoadError(null);
@@ -167,14 +172,21 @@ export default function CivicPulseApp() {
     }
   }
 
-  async function handleSearch(q: string) {
+  function handleSearch(q: string) {
     setSearchQuery(q);
-    if (q.trim().length >= 2) {
-      const res = await apiFetch(`/command/search?q=${encodeURIComponent(q)}`, {}, token);
-      setSearchResults(res);
-    } else {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (q.trim().length < 2) {
       setSearchResults(null);
+      return;
     }
+    searchTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await apiFetch(`/command/search?q=${encodeURIComponent(q)}`, {}, token);
+        setSearchResults(res);
+      } catch {
+        // Ignore transient search errors while typing
+      }
+    }, 250);
   }
 
   const activeNav = NAV_ITEMS.find((n) => n.key === tab) || NAV_ITEMS[0];
@@ -444,35 +456,37 @@ export default function CivicPulseApp() {
             </div>
           )}
 
-          {tab === "command" && (
-            <CommandDashboard
-              overview={overview}
-              onSelectHotspot={(d, b) => {
-                setDistrict(d);
-                setBlock(b);
-                setTab("root_cause");
-              }}
-            />
-          )}
-          {tab === "root_cause" && <RootCauseGraph data={rootCause} token={token} onRefresh={loadAll} />}
-          {tab === "digital_twin" && <DigitalTwinMap districtCode={district === "ALL" ? "BPL" : district} twinData={twinData} />}
-          {tab === "forecast" && <ComplaintDebtForecast data={forecastData} />}
-          {tab === "what_if" && (
-            <WhatIfLab
-              districtCode={district === "ALL" ? "BPL" : district}
-              blockCode={block}
-              departmentCode={department === "ALL" ? "PHE" : department}
-              comparison={whatIfComp}
-              token={token}
-              onPromoted={() => {
-                loadAll();
-                setTab("ledger");
-              }}
-            />
-          )}
-          {tab === "investigator" && <AIInvestigator data={investigatorData} onRun={runInvestigator} loading={investigatorLoading} />}
-          {tab === "ledger" && <InterventionLedger items={ledgerItems} token={token} onRefresh={loadAll} />}
-          {tab === "governance" && <DataAndAudit auditLogs={auditLogs} token={token} onImported={loadAll} />}
+          <div key={tab} className="animate-tab-enter">
+            {tab === "command" && (
+              <CommandDashboard
+                overview={overview}
+                onSelectHotspot={(d, b) => {
+                  setDistrict(d);
+                  setBlock(b);
+                  setTab("root_cause");
+                }}
+              />
+            )}
+            {tab === "root_cause" && <RootCauseGraph data={rootCause} token={token} onRefresh={loadAll} />}
+            {tab === "digital_twin" && <DigitalTwinMap districtCode={district === "ALL" ? "BPL" : district} twinData={twinData} />}
+            {tab === "forecast" && <ComplaintDebtForecast data={forecastData} />}
+            {tab === "what_if" && (
+              <WhatIfLab
+                districtCode={district === "ALL" ? "BPL" : district}
+                blockCode={block}
+                departmentCode={department === "ALL" ? "PHE" : department}
+                comparison={whatIfComp}
+                token={token}
+                onPromoted={() => {
+                  loadAll();
+                  setTab("ledger");
+                }}
+              />
+            )}
+            {tab === "investigator" && <AIInvestigator data={investigatorData} onRun={runInvestigator} loading={investigatorLoading} />}
+            {tab === "ledger" && <InterventionLedger items={ledgerItems} token={token} onRefresh={loadAll} />}
+            {tab === "governance" && <DataAndAudit auditLogs={auditLogs} token={token} onImported={loadAll} />}
+          </div>
         </div>
       </main>
     </div>

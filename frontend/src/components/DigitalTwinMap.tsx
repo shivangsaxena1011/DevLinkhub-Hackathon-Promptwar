@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 
 interface Asset {
@@ -30,6 +30,10 @@ interface Props {
 export default function DigitalTwinMap({ districtCode, twinData }: Props) {
   const [cascade, setCascade] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setCascade(null);
+  }, [districtCode]);
 
   if (!twinData) return <div className="p-6 text-slate-400">Loading Service Failure Digital Twin...</div>;
 
