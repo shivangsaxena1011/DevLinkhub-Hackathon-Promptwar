@@ -209,6 +209,17 @@ def run_what_if_simulation(
         "daily_comparison": daily_comparison,
         "assumptions": spec["assumptions"],
         "risks": spec["risks"],
+        "positive_consequences": [
+            f"Projected {round(float(prevented_p50 / max(1.0, baseline_total) * 100.0), 1)}% median reduction in repeat grievances over {horizon_days} days.",
+            "Reduces downstream operational stress on dependent blocks/facilities.",
+        ],
+        "negative_consequences": spec["risks"] + [
+            f"Requires upfront budget allocation of INR {est_cost:,.0f} and field crew reallocation."
+        ],
+        "citizen_sms_preview": {
+            "hi": f"[MP जन-सूचना] {block_code} क्षेत्र में {department_code} सेवा सुधार कार्य ({name}) प्रारंभ किया जा रहा है। वैकल्पिक व्यवस्था सक्रिय है।",
+            "en": f"[MP Civic Advisory] Preventive maintenance ({name}) is scheduled in {block_code} ({department_code}). Backup service arrangements are active.",
+        },
         "saved": False,
     }
 

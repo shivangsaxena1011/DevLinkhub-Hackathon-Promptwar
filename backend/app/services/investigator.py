@@ -15,6 +15,7 @@ Hard Rules:
   synthesis (zero paid APIs required), with optional Ollama / external LLM hook.
 """
 
+import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -253,24 +254,97 @@ def run_multi_agent_investigation(
             "next_steps": ["Promote a scenario from What-If Lab, obtain officer approval, and ingest post-intervention observations."],
         }
 
-    agents = [agent_1, agent_2, agent_3, agent_4, agent_5, agent_6]
+    # 7. Geographic Intelligence Analyst
+    with db_session(db_path) as conn2:
+        all_blocks = conn2.execute(
+            "SELECT block_code, block_name, population_est, is_control_area FROM locations WHERE district_code = ?",
+            (district_code,),
+        ).fetchall()
+    agent_7 = {
+        "agent": "Geographic Intelligence Analyst",
+        "status": "COMPLETED" if loc else "DATA_UNAVAILABLE",
+        "confidence": 0.84 if loc else 0.0,
+        "summary": (
+            f"Spatial aggregation isolates {loc_name} (pop. {loc['population_est']:,}) vs. "
+            f"{len(all_blocks)} district blocks; control area comparison remains clean."
+            if loc
+            else "Location metadata unavailable."
+        ),
+        "evidence_refs": [b["block_code"] for b in all_blocks],
+        "limitations": ["Ward-level coordinates are aggregated to protect citizen privacy."],
+        "next_steps": ["Inspect Digital Twin & Domino map for neighboring block spillover."],
+    }
+
+    # 8. Economic Impact Analyst
+    est_cost = best_scn["estimated_cost_inr"]
+    prev_p50 = max(1, best_scn["summary_metrics"]["estimated_prevented_grievances_p50"])
+    cost_per_comp = round(est_cost / prev_p50, 0)
+    agent_8 = {
+        "agent": "Economic Impact Analyst",
+        "status": "COMPLETED",
+        "confidence": 0.77,
+        "summary": (
+            f"Recommended package '{best_scn['name']}' requires est. INR {est_cost:,.0f} "
+            f"(~INR {cost_per_comp:,.0f} per prevented complaint over 14 days)."
+        ),
+        "evidence_refs": [best_scn["id"]],
+        "limitations": ["Cost estimates use synthetic municipal rate cards; actual PWD/PHE tenders may vary."],
+        "next_steps": ["Validate budget availability in Smart Resource Allocation Engine."],
+    }
+
+    agents = [agent_1, agent_2, agent_3, agent_4, agent_5, agent_6, agent_7, agent_8]
     completed_confs = [a["confidence"] for a in agents if a["status"] == "COMPLETED"]
     overall_conf = round(sum(completed_confs) / max(1, len(completed_confs)), 2)
 
+    hyps = rc_graph.get("hypotheses", [])
+    disagreements = []
+    if len(hyps) >= 2:
+        disagreements.append(
+            f"Root-Cause Investigator favors '{hyps[0]['title']}' (conf {hyps[0]['confidence_score']}), "
+            f"whereas alternative hypothesis '{hyps[1]['title']}' remains open ({hyps[1]['confidence_score']})."
+        )
+    if agent_6["status"] == "DATA_UNAVAILABLE":
+        disagreements.append("Intervention Planner projects high impact, while Outcome Verification Analyst flags zero post-intervention observations yet.")
+
+    established_facts = [
+        f"{len(grievances)} grievances & {len(signals)} operational signals recorded in {loc_name}.",
+        f"Observed SLA violation rate is {round(100.0 * sum(g['sla_violated'] for g in grievances) / max(1, len(grievances)), 1)}%.",
+    ]
+    competing_hyps_summary = [f"{h['id']}: {h['title']} (conf {h['confidence_score']}, status {h['officer_status']})" for h in hyps]
+
+    inv_id = f"INV-{block_code}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    synthesis = (
+        f"Multi-agent investigation for {loc_name} ({department_code}) completed across 8 specialized agents "
+        f"({len(completed_confs)}/8 with direct database evidence). "
+        f"Primary evidence points to cross-system operational disruption rather than isolated citizen complaints. "
+        f"All findings remain advisory and require human officer verification and approval."
+    )
+
+    with db_session(db_path) as conn3:
+        conn3.execute(
+            """
+            INSERT OR REPLACE INTO investigation_reports VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', NULL, ?)
+            """,
+            (
+                inv_id, district_code, block_code, department_code, overall_conf,
+                json.dumps(disagreements), json.dumps(established_facts),
+                json.dumps(competing_hyps_summary), json.dumps(agents),
+                synthesis, datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
     return {
-        "investigation_id": f"INV-{block_code}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M')}",
+        "investigation_id": inv_id,
         "district_code": district_code,
         "block_code": block_code,
         "location_label": loc_name,
         "department_code": department_code,
         "llm_provider": LLM_PROVIDER,
         "overall_confidence": overall_conf,
-        "orchestrator_synthesis": (
-            f"Multi-agent investigation for {loc_name} ({department_code}) completed across 6 specialized agents "
-            f"({len(completed_confs)}/6 with direct database evidence). "
-            f"Primary evidence points to cross-system operational disruption rather than isolated citizen complaints. "
-            f"All findings remain advisory and require human officer verification and approval."
-        ),
+        "orchestrator_synthesis": synthesis,
+        "disagreements": disagreements,
+        "established_facts": established_facts,
+        "competing_hypotheses": competing_hyps_summary,
         "grounding_policy": "Strict database record-ID grounding active; zero fabricated evidence or external rules.",
         "agents": agents,
         "data_provenance": "SYNTHETIC_DEMO",

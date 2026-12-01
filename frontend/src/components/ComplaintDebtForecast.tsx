@@ -61,6 +61,34 @@ export default function ComplaintDebtForecast({ data }: { data: any }) {
         </div>
       </div>
 
+      {data.model_comparison && (
+        <div className="panel-card p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100 sm:text-base">Prediction Confidence & Model Disagreement Engine</h3>
+              <p className="text-xs text-slate-400">{data.model_comparison.confidence_note}</p>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${data.model_comparison.disagreement_status === "HIGH_DISAGREEMENT" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300"}`}>
+              {data.model_comparison.disagreement_status} ({data.model_comparison.model_disagreement_pct}%)
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-xl bg-navy-950 p-3">
+              <div className="text-slate-400">Signal-Aware Ridge</div>
+              <div className="mt-1 font-mono text-base font-semibold text-tealpulse-400">{data.model_comparison.ridge_signal_aware_total}</div>
+            </div>
+            <div className="rounded-xl bg-navy-950 p-3">
+              <div className="text-slate-400">Moving-Avg Baseline</div>
+              <div className="mt-1 font-mono text-base font-semibold text-slate-200">{data.model_comparison.moving_average_baseline_total}</div>
+            </div>
+            <div className="col-span-2 rounded-xl bg-navy-950 p-3 sm:col-span-1">
+              <div className="text-slate-400">Distribution Shift</div>
+              <div className="mt-1 font-mono text-base font-semibold text-amber-300">{data.model_comparison.distribution_shift_flag ? "DETECTED" : "NONE"}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="panel-card p-5">
         <h3 className="text-base font-semibold text-slate-100">
           Observed Grievances & {data.horizon_days}-Day Risk Forecast (with 95% Uncertainty Band)

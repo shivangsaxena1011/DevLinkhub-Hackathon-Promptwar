@@ -105,14 +105,16 @@ class TestCivicPulsePlatform(unittest.TestCase):
         self.assertGreater(data["forecast"][0]["upper_95"], data["forecast"][0]["lower_95"])
         self.assertGreaterEqual(len(data["early_warning_signals"]), 1)
 
-    def test_08_six_agent_evidence_backed_investigator(self) -> None:
+    def test_08_eight_agent_evidence_backed_investigator(self) -> None:
         r = self.client.post(
             "/api/v1/investigator/run",
             json={"district_code": "BPL", "block_code": "BPL-KLR", "department_code": "PHE"},
         )
         self.assertEqual(r.status_code, 200)
         data = r.json()
-        self.assertEqual(len(data["agents"]), 6)
+        self.assertEqual(len(data["agents"]), 8)
+        self.assertIn("disagreements", data)
+        self.assertIn("established_facts", data)
         for agent in data["agents"]:
             self.assertIn("limitations", agent)
             self.assertIn("next_steps", agent)
@@ -215,6 +217,80 @@ class TestCivicPulsePlatform(unittest.TestCase):
         actions = {a["action"] for a in r_aud.json()}
         self.assertIn("INTERVENTION_APPROVED", actions)
         self.assertIn("RECORD_POST_OBSERVATION", actions)
+
+    def test_11_domino_and_silent_failure_detectors(self) -> None:
+        r_dom = self.client.get("/api/v1/domino/dependencies?district_code=BPL")
+        self.assertEqual(r_dom.status_code, 200)
+        self.assertGreaterEqual(len(r_dom.json()["dependencies"]), 2)
+
+        phe_hdr = self._login("phe_officer")
+        r_val = self.client.post(
+            "/api/v1/domino/dependencies/DOM-BPL-01/review",
+            json={"decision": "validated", "officer_notes": "Verified feeder-to-pump domino link."},
+            headers=phe_hdr,
+        )
+        self.assertEqual(r_val.status_code, 200)
+        self.assertEqual(r_val.json()["validation_status"], "validated")
+
+        r_sil = self.client.get("/api/v1/silent-failures?district_code=ALL")
+        self.assertEqual(r_sil.status_code, 200)
+        self.assertIn("guardrail", r_sil.json())
+
+    def test_12_time_machine_failure_dna_and_civic_memory(self) -> None:
+        r_tm = self.client.get("/api/v1/time-machine?district_code=BPL&block_code=BPL-KLR&department_code=PHE")
+        self.assertEqual(r_tm.status_code, 200)
+        self.assertIn("period_comparison", r_tm.json())
+        self.assertGreater(len(r_tm.json()["timeline"]), 5)
+
+        r_dna = self.client.get("/api/v1/failure-dna/match?district_code=BPL&block_code=BPL-KLR&department_code=PHE")
+        self.assertEqual(r_dna.status_code, 200)
+        self.assertGreaterEqual(r_dna.json()["matched_signatures"][0]["similarity_score"], 0.8)
+
+        r_mem = self.client.get("/api/v1/civic-memory?q=pump")
+        self.assertEqual(r_mem.status_code, 200)
+        self.assertGreaterEqual(len(r_mem.json()["memories"]), 1)
+
+    def test_13_resource_allocation_policy_sim_and_reality_checker(self) -> None:
+        r_res = self.client.post(
+            "/api/v1/resources/allocate",
+            json={"district_code": "ALL", "department_code": "ALL", "budget_limit_inr": 1000000, "technician_pool": 10, "strategy": "risk_first"},
+        )
+        self.assertEqual(r_res.status_code, 200)
+        self.assertGreaterEqual(r_res.json()["utilization"]["blocks_funded"], 1)
+
+        r_pol = self.client.post(
+            "/api/v1/policy/simulate",
+            json={"department_code": "PHE", "new_sla_days": 3, "staffing_change_pct": 0, "budget_change_pct": 0},
+        )
+        self.assertEqual(r_pol.status_code, 200)
+        self.assertEqual(r_pol.json()["projected"]["capacity_status"], "OVERLOADED")
+
+        r_real = self.client.get("/api/v1/policy/reality-check?department_code=ALL")
+        self.assertEqual(r_real.status_code, 200)
+        self.assertEqual(r_real.json()["standards_checked"], 4)
+
+    def test_14_jan_signal_voice_alerts_and_privacy_guardian(self) -> None:
+        # Consent required
+        r_no_consent = self.client.post(
+            "/api/v1/jan-signal/voice",
+            json={"district_code": "BPL", "block_code": "BPL-KLR", "department_code": "PHE", "language": "hi", "transcript_text": "कोलार में पानी नहीं आ रहा", "consent_granted": False},
+        )
+        self.assertEqual(r_no_consent.status_code, 400)
+
+        r_voc = self.client.post(
+            "/api/v1/jan-signal/voice",
+            json={"district_code": "BPL", "block_code": "BPL-KLR", "department_code": "PHE", "language": "hi", "transcript_text": "कोलार में पानी नहीं आ रहा 9826011223", "consent_granted": True},
+        )
+        self.assertEqual(r_voc.status_code, 200)
+        self.assertNotIn("9826011223", r_voc.json()["raw_transcript_redacted"])
+
+        r_alt = self.client.get("/api/v1/alerts?district_code=BPL")
+        self.assertEqual(r_alt.status_code, 200)
+        self.assertGreaterEqual(len(r_alt.json()["alerts"]), 1)
+
+        r_priv = self.client.get("/api/v1/privacy/report")
+        self.assertEqual(r_priv.status_code, 200)
+        self.assertEqual(r_priv.json()["status"], "PROTECTED")
 
 
 if __name__ == "__main__":

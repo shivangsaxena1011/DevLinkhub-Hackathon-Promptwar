@@ -205,6 +205,125 @@ def init_db(db_path: Optional[str] = None) -> None:
                 details TEXT NOT NULL DEFAULT '{}',
                 ip_address TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS cross_dept_dependencies (
+                id TEXT PRIMARY KEY,
+                district_code TEXT NOT NULL,
+                block_code TEXT NOT NULL,
+                source_dept TEXT NOT NULL,
+                target_dept TEXT NOT NULL,
+                source_service TEXT NOT NULL,
+                target_service TEXT NOT NULL,
+                mechanism TEXT NOT NULL,
+                confidence REAL NOT NULL,
+                evidence_refs TEXT NOT NULL DEFAULT '[]',
+                alternative_explanation TEXT NOT NULL,
+                validation_status TEXT NOT NULL DEFAULT 'pending_review',
+                officer_notes TEXT,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS failure_signatures (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                service_domain TEXT NOT NULL,
+                feature_vector TEXT NOT NULL,
+                matching_features TEXT NOT NULL DEFAULT '[]',
+                verified_root_cause TEXT NOT NULL,
+                recommended_intervention TEXT NOT NULL,
+                is_verified INTEGER NOT NULL DEFAULT 1,
+                district_examples TEXT NOT NULL DEFAULT '[]',
+                officer_status TEXT NOT NULL DEFAULT 'verified',
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS investigation_reports (
+                id TEXT PRIMARY KEY,
+                district_code TEXT NOT NULL,
+                block_code TEXT NOT NULL,
+                department_code TEXT NOT NULL,
+                overall_confidence REAL NOT NULL,
+                disagreements TEXT NOT NULL DEFAULT '[]',
+                established_facts TEXT NOT NULL DEFAULT '[]',
+                competing_hypotheses TEXT NOT NULL DEFAULT '[]',
+                agents TEXT NOT NULL DEFAULT '[]',
+                orchestrator_synthesis TEXT NOT NULL,
+                review_status TEXT NOT NULL DEFAULT 'pending_review',
+                reviewed_by TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS early_warning_alerts (
+                id TEXT PRIMARY KEY,
+                district_code TEXT NOT NULL,
+                block_code TEXT NOT NULL,
+                department_code TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                alert_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                explanation TEXT NOT NULL,
+                evidence_refs TEXT NOT NULL DEFAULT '[]',
+                recommended_steps TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'open',
+                assigned_to TEXT,
+                acknowledged_by TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS voice_signals (
+                id TEXT PRIMARY KEY,
+                district_code TEXT NOT NULL,
+                block_code TEXT NOT NULL,
+                department_code TEXT NOT NULL,
+                language TEXT NOT NULL,
+                consent_granted INTEGER NOT NULL DEFAULT 1,
+                retention_days INTEGER NOT NULL DEFAULT 30,
+                raw_transcript_redacted TEXT NOT NULL,
+                corrected_transcript_redacted TEXT NOT NULL,
+                extracted_issue TEXT NOT NULL,
+                pii_tokens_redacted INTEGER NOT NULL DEFAULT 0,
+                data_provenance TEXT NOT NULL DEFAULT 'SYNTHETIC_DEMO',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS service_standards (
+                id TEXT PRIMARY KEY,
+                department_code TEXT NOT NULL,
+                service_type TEXT NOT NULL,
+                official_sla_days INTEGER NOT NULL,
+                required_procedure TEXT NOT NULL,
+                source_document TEXT NOT NULL,
+                last_updated TEXT NOT NULL,
+                is_outdated INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS resource_allocations (
+                id TEXT PRIMARY KEY,
+                district_code TEXT NOT NULL,
+                department_code TEXT NOT NULL,
+                budget_limit_inr REAL NOT NULL,
+                technician_pool INTEGER NOT NULL,
+                strategy_name TEXT NOT NULL,
+                allocations TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'proposed',
+                approved_by TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS civic_memory (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                district_code TEXT NOT NULL,
+                department_code TEXT NOT NULL,
+                verified_root_cause TEXT NOT NULL,
+                intervention_summary TEXT NOT NULL,
+                measured_outcome TEXT NOT NULL,
+                applicability_notes TEXT NOT NULL,
+                is_contradicted INTEGER NOT NULL DEFAULT 0,
+                validated_by TEXT,
+                created_at TEXT NOT NULL
+            );
             """
         )
 

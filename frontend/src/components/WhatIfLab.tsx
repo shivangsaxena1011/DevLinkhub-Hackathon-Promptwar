@@ -244,6 +244,13 @@ export default function WhatIfLab({
                   {customResult.risks.map((r, i) => <li key={i}>{r}</li>)}
                 </ul>
               </div>
+              {(customResult as any).citizen_sms_preview && (
+                <div className="rounded-xl border border-tealpulse-500/30 bg-tealpulse-500/5 p-3 sm:col-span-2">
+                  <div className="font-semibold text-tealpulse-300">Bilingual Citizen SMS / WhatsApp Advisory Preview</div>
+                  <p className="mt-1 text-slate-200">{(customResult as any).citizen_sms_preview.hi}</p>
+                  <p className="mt-1 text-slate-400">{(customResult as any).citizen_sms_preview.en}</p>
+                </div>
+              )}
             </div>
           )}
         </div>

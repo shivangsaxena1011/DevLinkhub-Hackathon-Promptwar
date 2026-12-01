@@ -19,6 +19,13 @@ export default function DataAndAudit({
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
   const [result, setResult] = useState<any>(null);
   const [err, setErr] = useState("");
+  const [privText, setPrivText] = useState("Citizen Ramesh Kumar called 9826055443 regarding Aadhaar 1234 5678 9012");
+  const [privRes, setPrivRes] = useState<any>(null);
+
+  async function scanPrivacy() {
+    const res = await apiFetch("/privacy/scan", { method: "POST", body: JSON.stringify({ text: privText }) });
+    setPrivRes(res);
+  }
 
   async function importCsv() {
     setErr("");
@@ -86,6 +93,34 @@ export default function DataAndAudit({
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="panel-card space-y-3 p-5 lg:col-span-2">
+        <h3 className="text-base font-semibold text-slate-100">Privacy Guardian AI — Live PII & LLM-Leakage Guardrail</h3>
+        <p className="text-xs text-slate-400">
+          Every citizen grievance, voice transcript, and CSV row is scrubbed before ML clustering or AI Investigator synthesis.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={privText}
+            onChange={(e) => setPrivText(e.target.value)}
+            className="flex-1 rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-xs text-slate-100"
+          />
+          <button
+            type="button"
+            onClick={scanPrivacy}
+            className="rounded-xl bg-tealpulse-600 px-4 py-2 text-xs font-semibold text-white hover:bg-tealpulse-500"
+          >
+            Test Privacy Scan
+          </button>
+        </div>
+        {privRes && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            <div>Tokens Redacted: <strong>{privRes.tokens_redacted}</strong> · Safe for LLM: <strong>{String(privRes.safe_for_llm)}</strong></div>
+            <div className="mt-1 font-mono text-slate-100">{privRes.safe_text}</div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -231,6 +231,11 @@ def forecast_complaint_debt(
         for i in range(len(days))
     ]
 
+    ma_baseline_total = round(recent_avg * horizon_days, 1)
+    ridge_total = round(cumulative_debt, 1)
+    disagreement_pct = round(abs(ridge_total - ma_baseline_total) / max(ma_baseline_total, 1.0) * 100.0, 1)
+    shift_detected = recent_avg > baseline_avg * 1.5 or dq_score < 0.6
+
     return {
         "district_code": district_code,
         "block_code": block_code,
@@ -238,8 +243,20 @@ def forecast_complaint_debt(
         "department_code": department_code,
         "horizon_days": horizon_days,
         "disclaimer": FORECAST_DISCLAIMER,
-        "projected_complaint_debt_total": round(cumulative_debt, 1),
+        "projected_complaint_debt_total": ridge_total,
         "risk_tier": "CRITICAL" if recent_avg >= 6.0 else ("ELEVATED" if recent_avg >= 3.0 else "STABLE"),
+        "model_comparison": {
+            "ridge_signal_aware_total": ridge_total,
+            "moving_average_baseline_total": ma_baseline_total,
+            "model_disagreement_pct": disagreement_pct,
+            "disagreement_status": "HIGH_DISAGREEMENT" if disagreement_pct >= 20.0 else "ALIGNED",
+            "distribution_shift_flag": shift_detected,
+            "confidence_note": (
+                "Distribution shift or sparse history detected; human review required before acting on forecast."
+                if shift_detected
+                else "Ridge and Moving-Average baselines are within normal agreement bounds."
+            ),
+        },
         "validation": {
             "method": "Expanding-window chronological holdout (zero future leakage)",
             "train_days": int(len(X_train)),

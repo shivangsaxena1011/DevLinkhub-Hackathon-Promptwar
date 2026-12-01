@@ -769,6 +769,140 @@ def seed_database(db_path: Optional[str] = None, force: bool = False) -> Dict[st
             ),
         )
 
+        # 8. Seed Cross-Department Domino Dependencies (Feature 1)
+        domino_rows = [
+            (
+                "DOM-BPL-01", "BPL", "BPL-KLR", "ENERGY", "PHE",
+                "33kV Feeder Power Supply", "Booster Pump Water Distribution",
+                "Voltage drops on 33kV Kolar Feeder #7 trigger thermal cutouts on Booster Pump #4, starving Overhead Tank OHT-KLR-02.",
+                0.89, ["AST-FDR-BPL-07", "AST-PMP-KLR-04", "AST-OHT-KLR-02"],
+                "Isolated mechanical pump wear without grid voltage instability.", "pending_review", None, now_iso,
+            ),
+            (
+                "DOM-BPL-02", "BPL", "BPL-KLR", "PHE", "HEALTH",
+                "Municipal Water Supply", "Kolar Primary Health Centre Operations",
+                "Sustained water pressure collapse below 35% reduces sanitation & sterilization capacity at Kolar PHC.",
+                0.78, ["AST-OHT-KLR-02", "AST-PHC-KLR-01"],
+                "Independent PHC staffing or supply-chain delay.", "pending_review", None, now_iso,
+            ),
+            (
+                "DOM-IND-01", "IND", "IND-RAU", "ENERGY", "FOOD",
+                "Feeder Power Continuity", "PDS PoS Biometric & Cold Storage",
+                "Evening feeder overload interrupts PoS biometric authentication at Rau ration depots.",
+                0.71, ["IND-RAU"],
+                "Cellular backhaul congestion during evening peak.", "validated", "Confirmed during Rau feeder audit.", now_iso,
+            ),
+        ]
+        for d in domino_rows:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO cross_dept_dependencies VALUES
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], json.dumps(d[9]), d[10], d[11], d[12], d[13]),
+            )
+
+        # 9. Seed Failure DNA Signatures (Feature 6)
+        signatures = [
+            (
+                "DNA-WATER-PUMP-01", "Voltage-Triggered Booster Pump Cascade", "Water Supply & Pipelines",
+                {"outage_hours_norm": 0.85, "repeat_rate_norm": 0.78, "sla_breach_norm": 0.82, "maintenance_overdue_norm": 0.90, "power_coupling_norm": 0.88},
+                ["Repeated pump thermal cutouts", "45+ day overdue bearing maintenance", "33kV feeder voltage sag", "Bilingual low-pressure complaint spike"],
+                "Feeder voltage sag + deferred pump bearing overhaul causing tank depletion.",
+                "Combined Package: Pump bearing overhaul + 250kVA DG backup + feeder relay tuning.",
+                1, ["BPL-KLR (Active)", "Sehore Ashta 2025 Demo"], "verified", now_iso,
+            ),
+            (
+                "DNA-POWER-TX-02", "Evening Peak Transformer Overload", "Electricity Distribution",
+                {"outage_hours_norm": 0.72, "repeat_rate_norm": 0.60, "sla_breach_norm": 0.65, "maintenance_overdue_norm": 0.55, "power_coupling_norm": 0.92},
+                ["Evening 19:00-22:00 voltage trippings", "Single-phase overload", "Billing & outage complaint co-occurrence"],
+                "Unbalanced phase load on distribution transformer during evening peak.",
+                "Phase load rebalancing + thermal relay upgrade.",
+                1, ["IND-RAU (Verified -72% trips)"], "verified", now_iso,
+            ),
+            (
+                "DNA-PDS-AUTH-03", "PDS Stockout & Biometric Auth Lag", "PDS Ration Distribution",
+                {"outage_hours_norm": 0.40, "repeat_rate_norm": 0.50, "sla_breach_norm": 0.70, "maintenance_overdue_norm": 0.30, "power_coupling_norm": 0.45},
+                ["Month-start ration queue spikes", "e-PoS timeout errors", "Delayed grain dispatch"],
+                "Supply dispatch lag combined with e-PoS server timeout.",
+                "Pre-month buffer stock + offline OTP fallback authorization.",
+                1, ["GWL-MOR"], "verified", now_iso,
+            ),
+        ]
+        for s in signatures:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO failure_signatures VALUES
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (s[0], s[1], s[2], json.dumps(s[3]), json.dumps(s[4]), s[5], s[6], s[7], json.dumps(s[8]), s[9], s[10]),
+            )
+
+        # 10. Seed Official Service Standards (Feature 11)
+        standards = [
+            ("STD-PHE-01", "PHE", "irregular_water_supply", 7, "Inspect booster pump within 24h; deploy emergency tankers if outage > 48h; restore within 7 days.", "MP Lok Seva Guarantee Act — Urban Water Supply Charter (Demo Ref)", "2024-06-01", 0),
+            ("STD-ENERGY-01", "ENERGY", "power_outage", 3, "Feeder fault isolation within 4h; transformer replacement/load-balancing within 72h.", "MP Electricity Supply Code 2021 (Demo Ref)", "2021-09-15", 0),
+            ("STD-HEALTH-01", "HEALTH", "clinic_staffing_and_medicine", 5, "Ensure minimum 2 paramedics per PHC and essential drug stock replenishment within 5 days.", "MP Public Health Citizen Charter (Demo Ref)", "2020-03-10", 1),
+            ("STD-FOOD-01", "FOOD", "pds_ration_delay", 7, "Resolve biometric/e-PoS denial via Aadhaar OTP or register fallback within 48h; stockout within 7 days.", "NFSA / MP PDS Control Order (Demo Ref)", "2023-11-01", 0),
+        ]
+        for st in standards:
+            conn.execute("INSERT OR REPLACE INTO service_standards VALUES (?, ?, ?, ?, ?, ?, ?, ?)", st)
+
+        # 11. Seed Early Warning Alerts (Feature 13)
+        alerts = [
+            (
+                "ALT-BPL-KLR-01", "BPL", "BPL-KLR", "PHE", "CRITICAL", "CASCADE_RISK",
+                "Kolar Booster Pump #4 Cascade & Complaint Debt Surge",
+                "Pump health dropped to 28/100 with 48-day overdue maintenance and 33kV feeder voltage drops.",
+                ["AST-PMP-KLR-04", "AST-FDR-BPL-07", "HYP-BPL-KLR-01"],
+                ["Inspect pump bearings and 33kV relay", "Stage 250kVA DG backup", "Review What-If Combined Package"],
+                "open", "phe_officer", None, now_iso, now_iso,
+            ),
+            (
+                "ALT-SILENT-BRG-01", "BPL", "BPL-BRG", "PHE", "HIGH", "SILENT_FAILURE",
+                "Potential Silent Degradation in Bairagarh Relay Zone",
+                "Asset health degraded (58/100) and operational alerts rising while formal grievances remain moderate — verify access barriers.",
+                ["BPL-BRG"],
+                ["Conduct field pressure check in Wards 02-05", "Verify CM Helpline 181 reporting access"],
+                "open", "field_eng_klr", None, now_iso, now_iso,
+            ),
+        ]
+        for al in alerts:
+            conn.execute(
+                "INSERT OR REPLACE INTO early_warning_alerts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (al[0], al[1], al[2], al[3], al[4], al[5], al[6], al[7], json.dumps(al[8]), json.dumps(al[9]), al[10], al[11], al[12], al[13], al[14]),
+            )
+
+        # 12. Seed Jan-Signal Voice Reports (Feature 10)
+        voice_samples = [
+            ("VOC-BPL-01", "BPL", "BPL-KLR", "PHE", "hi", 1, 30, "कोलार सेक्टर बी में तीन दिन से नल में पानी बहुत कम आ रहा है, संपर्क [REDACTED_PHONE]", "कोलार सेक्टर बी में तीन दिन से नल में पानी बहुत कम आ रहा है, संपर्क [REDACTED_PHONE]", "Low water pressure & pump outage (Kolar Sector B)", 1, "SYNTHETIC_DEMO", now_iso),
+            ("VOC-IND-01", "IND", "IND-RAU", "ENERGY", "en", 1, 30, "Evening voltage drops in Rau Ward 75 tripping household appliances", "Evening voltage drops in Rau Ward 75 tripping household appliances", "Evening feeder voltage instability (Rau)", 0, "SYNTHETIC_DEMO", now_iso),
+        ]
+        for vs in voice_samples:
+            conn.execute("INSERT OR REPLACE INTO voice_signals VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", vs)
+
+        # 13. Seed Civic Learning Memory (Feature 15)
+        memories = [
+            (
+                "MEM-IND-2026-01", "Rau Transformer Phase Rebalancing Verified Outcome", "IND", "ENERGY",
+                "Unbalanced evening peak load on 200kVA distribution transformer.",
+                "Load-balancing crew + spare 200kVA unit + thermal relay upgrade.",
+                "72% reduction in evening trips; daily grievances dropped from 5.6 to 1.9 vs. flat control area.",
+                "Applicable where evening voltage dips precede outage complaints by 0-1 days.",
+                0, "collector_bpl", now_iso,
+            ),
+            (
+                "MEM-BPL-2025-02", "Kolar Booster Pump Bearing Overhaul Precedent", "BPL", "PHE",
+                "Deferred bearing lubrication (>45 days) combined with feeder voltage sag.",
+                "Mechanical overhaul + temporary mobile DG set during 48h repair window.",
+                "Historical 64% drop in repeat water complaints within 14 days (Synthetic Precedent).",
+                "Requires verifying 33kV feeder voltage stability alongside pump repair.",
+                0, "phe_officer", now_iso,
+            ),
+        ]
+        for mem in memories:
+            conn.execute("INSERT OR REPLACE INTO civic_memory VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", mem)
+
         log_audit(
             conn,
             actor_username="system_seeder",

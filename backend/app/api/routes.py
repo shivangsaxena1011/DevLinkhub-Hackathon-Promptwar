@@ -29,6 +29,33 @@ from app.services.ledger import (
     record_post_observation,
 )
 from app.services.root_cause import get_root_cause_graph, review_hypothesis
+from app.services.domino_silent import (
+    detect_silent_failures,
+    get_domino_dependencies,
+    validate_domino_dependency,
+)
+from app.services.governance_signals import (
+    get_privacy_guardian_report,
+    list_early_warning_alerts,
+    list_voice_signals,
+    scan_text_for_privacy,
+    submit_voice_signal,
+    update_alert_status,
+    update_voice_transcript,
+)
+from app.services.planning_policy import (
+    approve_resource_allocation,
+    check_policy_reality,
+    compute_resource_allocation,
+    simulate_policy_impact,
+)
+from app.services.time_dna import (
+    get_time_machine_view,
+    match_failure_dna,
+    query_civic_memory,
+    review_failure_dna,
+    validate_civic_memory,
+)
 from app.services.simulator import (
     INTERVENTION_CATALOG,
     compare_preset_scenarios,
@@ -472,3 +499,224 @@ def audit_logs(
     with db_session() as conn:
         rows = conn.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [parse_json_fields(r, ["details"]) for r in rows]
+
+
+# ---------- Feature 1 & 2: Cross-Dept Domino & Silent Failures ----------
+
+class DominoDecisionRequest(BaseModel):
+    decision: str = Field(..., pattern="^(validated|rejected)$")
+    officer_notes: str = Field(..., min_length=3, max_length=500)
+
+
+@router.get("/domino/dependencies", tags=["Domino & Silent Failure"])
+def api_domino_dependencies(district_code: str = Query("BPL")) -> Dict[str, Any]:
+    return get_domino_dependencies(district_code=district_code)
+
+
+@router.post("/domino/dependencies/{dep_id}/review", tags=["Domino & Silent Failure"])
+def api_domino_review(
+    dep_id: str,
+    body: DominoDecisionRequest,
+    request: Request,
+    user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer"])),
+) -> Dict[str, Any]:
+    try:
+        return validate_domino_dependency(
+            dep_id, body.decision, body.officer_notes, user["username"], user["role"], get_client_ip(request)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/silent-failures", tags=["Domino & Silent Failure"])
+def api_silent_failures(district_code: str = Query("ALL")) -> Dict[str, Any]:
+    return detect_silent_failures(district_code=district_code)
+
+
+# ---------- Feature 3, 6 & 15: Time Machine, Failure DNA & Civic Memory ----------
+
+@router.get("/time-machine", tags=["Time Machine & DNA"])
+def api_time_machine(
+    district_code: str = Query("BPL"),
+    block_code: str = Query("BPL-KLR"),
+    department_code: str = Query("PHE"),
+    split_days: int = Query(15, ge=5, le=30),
+) -> Dict[str, Any]:
+    return get_time_machine_view(district_code, block_code, department_code, split_days)
+
+
+class DnaReviewRequest(BaseModel):
+    decision: str = Field(..., pattern="^(verified|corrected|rejected)$")
+
+
+@router.get("/failure-dna/match", tags=["Time Machine & DNA"])
+def api_failure_dna(
+    district_code: str = Query("BPL"),
+    block_code: str = Query("BPL-KLR"),
+    department_code: str = Query("PHE"),
+) -> Dict[str, Any]:
+    return match_failure_dna(district_code, block_code, department_code)
+
+
+@router.post("/failure-dna/{sig_id}/review", tags=["Time Machine & DNA"])
+def api_failure_dna_review(
+    sig_id: str,
+    body: DnaReviewRequest,
+    request: Request,
+    user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer"])),
+) -> Dict[str, Any]:
+    try:
+        return review_failure_dna(sig_id, body.decision, user["username"], user["role"], get_client_ip(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/civic-memory", tags=["Time Machine & DNA"])
+def api_civic_memory(q: str = Query(""), department_code: str = Query("ALL")) -> Dict[str, Any]:
+    return query_civic_memory(q, department_code)
+
+
+class MemoryValidateRequest(BaseModel):
+    is_contradicted: bool = False
+
+
+@router.post("/civic-memory/{mem_id}/validate", tags=["Time Machine & DNA"])
+def api_civic_memory_validate(
+    mem_id: str,
+    body: MemoryValidateRequest,
+    request: Request,
+    user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer", "auditor"])),
+) -> Dict[str, Any]:
+    try:
+        return validate_civic_memory(mem_id, body.is_contradicted, user["username"], user["role"], get_client_ip(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+# ---------- Feature 5, 9 & 11: Resource Allocation, Policy Simulator & Reality Checker ----------
+
+class ResourcePlanRequest(BaseModel):
+    district_code: str = "ALL"
+    department_code: str = "ALL"
+    budget_limit_inr: float = Field(1500000.0, ge=100000.0, le=50000000.0)
+    technician_pool: int = Field(12, ge=1, le=200)
+    strategy: str = Field("risk_first", pattern="^(risk_first|cost_efficiency|balanced)$")
+
+
+@router.post("/resources/allocate", tags=["Planning & Policy"])
+def api_resource_allocate(body: ResourcePlanRequest) -> Dict[str, Any]:
+    return compute_resource_allocation(
+        body.district_code, body.department_code, body.budget_limit_inr, body.technician_pool, body.strategy
+    )
+
+
+@router.post("/resources/approve", tags=["Planning & Policy"])
+def api_resource_approve(
+    body: ResourcePlanRequest,
+    request: Request,
+    user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer"])),
+) -> Dict[str, Any]:
+    return approve_resource_allocation(
+        body.district_code, body.department_code, body.budget_limit_inr,
+        body.technician_pool, body.strategy, user["username"], user["role"], get_client_ip(request),
+    )
+
+
+class PolicySimRequest(BaseModel):
+    department_code: str = "PHE"
+    new_sla_days: int = Field(5, ge=1, le=30)
+    staffing_change_pct: float = Field(15.0, ge=-50.0, le=100.0)
+    budget_change_pct: float = Field(10.0, ge=-50.0, le=100.0)
+
+
+@router.post("/policy/simulate", tags=["Planning & Policy"])
+def api_policy_simulate(body: PolicySimRequest) -> Dict[str, Any]:
+    return simulate_policy_impact(body.department_code, body.new_sla_days, body.staffing_change_pct, body.budget_change_pct)
+
+
+@router.get("/policy/reality-check", tags=["Planning & Policy"])
+def api_policy_reality_check(department_code: str = Query("ALL")) -> Dict[str, Any]:
+    return check_policy_reality(department_code)
+
+
+# ---------- Feature 10, 13 & 14: Jan-Signal Voice, Early Warning Alerts & Privacy Guardian ----------
+
+class VoiceSubmitRequest(BaseModel):
+    district_code: str = "BPL"
+    block_code: str = "BPL-KLR"
+    department_code: str = "PHE"
+    language: str = Field("hi", pattern="^(hi|en)$")
+    transcript_text: str = Field(..., min_length=5, max_length=2000)
+    consent_granted: bool = True
+    retention_days: int = Field(30, ge=7, le=90)
+
+
+class VoiceCorrectRequest(BaseModel):
+    corrected_text: str = Field(..., min_length=5, max_length=2000)
+
+
+@router.get("/jan-signal/voice", tags=["Jan-Signal & Alerts"])
+def api_voice_list(district_code: str = Query("ALL")) -> Dict[str, Any]:
+    return list_voice_signals(district_code)
+
+
+@router.post("/jan-signal/voice", tags=["Jan-Signal & Alerts"])
+def api_voice_submit(body: VoiceSubmitRequest) -> Dict[str, Any]:
+    try:
+        return submit_voice_signal(
+            body.district_code, body.block_code, body.department_code,
+            body.language, body.transcript_text, body.consent_granted, body.retention_days,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.patch("/jan-signal/voice/{sig_id}", tags=["Jan-Signal & Alerts"])
+def api_voice_correct(
+    sig_id: str,
+    body: VoiceCorrectRequest,
+    user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer", "analyst"])),
+) -> Dict[str, Any]:
+    try:
+        return update_voice_transcript(sig_id, body.corrected_text, user["username"], user["role"])
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+class AlertUpdateRequest(BaseModel):
+    status: str = Field(..., pattern="^(acknowledged|escalated|closed)$")
+    assigned_to: Optional[str] = None
+
+
+@router.get("/alerts", tags=["Jan-Signal & Alerts"])
+def api_alerts_list(district_code: str = Query("ALL")) -> Dict[str, Any]:
+    return list_early_warning_alerts(district_code)
+
+
+@router.post("/alerts/{alert_id}/update", tags=["Jan-Signal & Alerts"])
+def api_alerts_update(
+    alert_id: str,
+    body: AlertUpdateRequest,
+    request: Request,
+    user: Dict[str, Any] = Depends(require_roles(["collector", "dept_officer", "field_engineer"])),
+) -> Dict[str, Any]:
+    try:
+        return update_alert_status(
+            alert_id, body.status, body.assigned_to, user["username"], user["role"], get_client_ip(request)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+class PrivacyScanRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=5000)
+
+
+@router.get("/privacy/report", tags=["Governance"])
+def api_privacy_report() -> Dict[str, Any]:
+    return get_privacy_guardian_report()
+
+
+@router.post("/privacy/scan", tags=["Governance"])
+def api_privacy_scan(body: PrivacyScanRequest) -> Dict[str, Any]:
+    return scan_text_for_privacy(body.text)

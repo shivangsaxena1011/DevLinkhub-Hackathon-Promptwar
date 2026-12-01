@@ -16,6 +16,10 @@ import {
   X,
   UserCheck,
   RefreshCw,
+  Clock,
+  Briefcase,
+  Radio,
+  Compass,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { CommandOverview, RootCauseGraphResponse, UserSession } from "@/types";
@@ -27,15 +31,21 @@ import WhatIfLab from "@/components/WhatIfLab";
 import AIInvestigator from "@/components/AIInvestigator";
 import InterventionLedger from "@/components/InterventionLedger";
 import DataAndAudit from "@/components/DataAndAudit";
+import TimeMachineView from "@/components/TimeMachineView";
+import ResourcePolicyLab from "@/components/ResourcePolicyLab";
+import JanSignalAlerts from "@/components/JanSignalAlerts";
 
 type TabKey =
   | "command"
+  | "time_machine"
   | "root_cause"
   | "digital_twin"
   | "forecast"
   | "what_if"
+  | "resources"
   | "investigator"
   | "ledger"
+  | "jan_signal"
   | "governance";
 
 interface NavItem {
@@ -47,13 +57,24 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { key: "command", label: "Overview", group: "Monitor", icon: LayoutDashboard },
+  { key: "time_machine", label: "Time Machine", group: "Monitor", icon: Clock },
   { key: "forecast", label: "Complaint Debt", group: "Monitor", icon: TrendingUp },
   { key: "root_cause", label: "Root-Cause Graph", group: "Investigate", icon: GitBranch },
-  { key: "digital_twin", label: "Digital Twin", group: "Investigate", icon: Network },
-  { key: "investigator", label: "AI Investigator", group: "Investigate", icon: Bot },
+  { key: "digital_twin", label: "Digital Twin & Domino", group: "Investigate", icon: Network },
+  { key: "investigator", label: "AI Investigation Room", group: "Investigate", icon: Bot },
   { key: "what_if", label: "What-If Lab", group: "Act & Verify", icon: Sliders },
+  { key: "resources", label: "Resources & Policy", group: "Act & Verify", icon: Briefcase },
   { key: "ledger", label: "Impact Ledger", group: "Act & Verify", icon: ClipboardCheck },
-  { key: "governance", label: "CSV & Audit Log", group: "Governance", icon: ShieldCheck },
+  { key: "jan_signal", label: "Jan-Signal & Alerts", group: "Governance", icon: Radio },
+  { key: "governance", label: "Privacy & Audit", group: "Governance", icon: ShieldCheck },
+];
+
+const DEMO_TOUR_STEPS: { tab: TabKey; title: string; tip: string }[] = [
+  { tab: "command", title: "1. Spot Emerging Hotspot", tip: "Kolar Road (BPL-KLR) is CRITICAL while control area Arera Colony stays STABLE." },
+  { tab: "root_cause", title: "2. Separate Cause vs. Distractor", tip: "Pump downtime (r>0.70) & power outage correlate strongly; staff shortage (r<0.25) does not." },
+  { tab: "digital_twin", title: "3. Trace Geo-Map & Domino", tip: "Explore the Leaflet infrastructure map, cross-dept Domino links, and Silent Failures." },
+  { tab: "what_if", title: "4. Simulate Counterfactuals", tip: "Compare Pump Repair vs. Combined Package + Bilingual Citizen SMS preview." },
+  { tab: "ledger", title: "5. Verify Real Outcomes", tip: "Approve as Collector and evaluate Difference-in-Differences impact against control." },
 ];
 
 const DISTRICT_BLOCKS: Record<string, { code: string; label: string }[]> = {
@@ -82,6 +103,7 @@ const DEMO_ROLES = [
 
 export default function CivicPulseApp() {
   const [tab, setTab] = useState<TabKey>("command");
+  const [tourStep, setTourStep] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [district, setDistrict] = useState("BPL");
   const [block, setBlock] = useState("BPL-KLR");
@@ -336,9 +358,22 @@ export default function CivicPulseApp() {
           {/* Top Context & Filter Bar */}
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/70 bg-[#0B1221]/90 p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-base font-semibold text-slate-100 sm:text-lg">{activeNav.label}</h1>
                 <span className="badge-synthetic">Synthetic MP Demo</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDistrict("BPL");
+                    setBlock("BPL-KLR");
+                    setDepartment("PHE");
+                    setTab(DEMO_TOUR_STEPS[0].tab);
+                    setTourStep(0);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-tealpulse-500/40 bg-tealpulse-500/15 px-2.5 py-0.5 text-[11px] font-medium text-tealpulse-300 hover:bg-tealpulse-500/25"
+                >
+                  <Compass className="h-3 w-3" /> 60s Demo Tour
+                </button>
               </div>
 
               <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -456,6 +491,45 @@ export default function CivicPulseApp() {
             </div>
           )}
 
+          {tourStep !== null && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-tealpulse-500/40 bg-tealpulse-500/10 px-4 py-3 text-xs">
+              <div>
+                <div className="font-semibold text-tealpulse-300">{DEMO_TOUR_STEPS[tourStep].title}</div>
+                <div className="text-slate-200">{DEMO_TOUR_STEPS[tourStep].tip}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                {tourStep < DEMO_TOUR_STEPS.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = tourStep + 1;
+                      setTourStep(next);
+                      setTab(DEMO_TOUR_STEPS[next].tab);
+                    }}
+                    className="rounded-lg bg-tealpulse-600 px-3 py-1.5 font-semibold text-white hover:bg-tealpulse-500"
+                  >
+                    Next Step →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setTourStep(null)}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Finish Tour
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setTourStep(null)}
+                  className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-slate-300 hover:bg-navy-800"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
           <div key={tab} className="animate-tab-enter">
             {tab === "command" && (
               <CommandDashboard
@@ -467,8 +541,17 @@ export default function CivicPulseApp() {
                 }}
               />
             )}
+            {tab === "time_machine" && (
+              <TimeMachineView
+                districtCode={district === "ALL" ? "BPL" : district}
+                blockCode={block}
+                departmentCode={department === "ALL" ? "PHE" : department}
+              />
+            )}
             {tab === "root_cause" && <RootCauseGraph data={rootCause} token={token} onRefresh={loadAll} />}
-            {tab === "digital_twin" && <DigitalTwinMap districtCode={district === "ALL" ? "BPL" : district} twinData={twinData} />}
+            {tab === "digital_twin" && (
+              <DigitalTwinMap districtCode={district === "ALL" ? "BPL" : district} token={token} twinData={twinData} />
+            )}
             {tab === "forecast" && <ComplaintDebtForecast data={forecastData} />}
             {tab === "what_if" && (
               <WhatIfLab
@@ -483,8 +566,33 @@ export default function CivicPulseApp() {
                 }}
               />
             )}
-            {tab === "investigator" && <AIInvestigator data={investigatorData} onRun={runInvestigator} loading={investigatorLoading} />}
+            {tab === "resources" && (
+              <ResourcePolicyLab
+                districtCode={district === "ALL" ? "BPL" : district}
+                departmentCode={department}
+                token={token}
+              />
+            )}
+            {tab === "investigator" && (
+              <AIInvestigator
+                data={investigatorData}
+                districtCode={district === "ALL" ? "BPL" : district}
+                blockCode={block}
+                departmentCode={department === "ALL" ? "PHE" : department}
+                onRun={runInvestigator}
+                loading={investigatorLoading}
+              />
+            )}
             {tab === "ledger" && <InterventionLedger items={ledgerItems} token={token} onRefresh={loadAll} />}
+            {tab === "jan_signal" && (
+              <JanSignalAlerts
+                districtCode={district}
+                blockCode={block}
+                departmentCode={department}
+                token={token}
+                onUpdated={loadAll}
+              />
+            )}
             {tab === "governance" && <DataAndAudit auditLogs={auditLogs} token={token} onImported={loadAll} />}
           </div>
         </div>
