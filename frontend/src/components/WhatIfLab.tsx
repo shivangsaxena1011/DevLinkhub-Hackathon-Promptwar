@@ -224,9 +224,9 @@ export default function WhatIfLab({
                 <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
                 <YAxis stroke="#64748B" tick={{ fontSize: 11 }} />
                 <Tooltip contentStyle={{ backgroundColor: "#081224", borderColor: "#1E293B" }} />
-                <Line type="monotone" dataKey="baseline_grievances" stroke="#F43F5E" strokeWidth={2} name="Baseline (No Action)" />
-                <Line type="monotone" dataKey="scenario_p50" stroke="#2DD4BF" strokeWidth={2.5} name="Counterfactual P50" />
-                <Line type="monotone" dataKey="scenario_p90" stroke="#94A3B8" strokeDasharray="4 4" name="Conservative P90" />
+                <Line type="monotone" dataKey="baseline_grievances" stroke="#F43F5E" strokeWidth={2} name="Baseline (No Action)" isAnimationActive={false} />
+                <Line type="monotone" dataKey="scenario_p50" stroke="#2DD4BF" strokeWidth={2.5} name="Counterfactual P50" isAnimationActive={false} />
+                <Line type="monotone" dataKey="scenario_p90" stroke="#94A3B8" strokeDasharray="4 4" name="Conservative P90" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

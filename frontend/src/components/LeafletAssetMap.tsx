@@ -41,8 +41,9 @@ export default function LeafletAssetMap({
       <MapContainer center={center} zoom={12} scrollWheelZoom={false} className="h-full w-full z-0">
         <Recenter lat={center[0]} lon={center[1]} />
         <TileLayer
-          attribution="&copy; OpenStreetMap"
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          attribution="&copy; OpenStreetMap contributors"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          className="leaflet-dark-tiles"
         />
         {edges.map((e) => {
           const s = byId[e.source];

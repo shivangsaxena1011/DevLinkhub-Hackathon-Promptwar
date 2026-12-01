@@ -6,7 +6,7 @@ PHONE_RE = re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)")
 AADHAAR_RE = re.compile(r"(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 EN_NAME_PREFIX_RE = re.compile(
-    r"\b(?:Mr\.|Mrs\.|Ms\.|Shri|Smt\.|Name\s*:\s*|Complainant\s*:\s*)\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
+    r"\b(?:Mr\.|Mrs\.|Ms\.|Shri|Smt\.|Citizen\s+|Name\s*:\s*|Complainant\s*:\s*)\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
 )
 HI_NAME_PREFIX_RE = re.compile(
     r"(?:(?:श्री|श्रीमती)\s+|नाम\s*[:\-]\s*)([^\s,।]+(?:\s+[^\s,।]+)?)"

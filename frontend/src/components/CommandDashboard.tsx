@@ -104,16 +104,22 @@ export default function CommandDashboard({ overview, onSelectHotspot }: Props) {
             </div>
           </div>
           <div className="h-56 w-full sm:h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={overview.historical_trends}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
-                <YAxis stroke="#64748B" tick={{ fontSize: 11 }} width={32} />
-                <Tooltip contentStyle={{ backgroundColor: "#0D1526", borderColor: "#1E293B", borderRadius: 12, color: "#E2E8F0" }} />
-                <Area type="monotone" dataKey="grievances" stroke="#2DD4BF" fill="#14B8A6" fillOpacity={0.2} name="Grievances" />
-                <Area type="monotone" dataKey="signals" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.14} name="Operational Signals" />
-              </AreaChart>
-            </ResponsiveContainer>
+            {overview.historical_trends.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-400">
+                No grievance or signal records for this District + Department combination.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={overview.historical_trends}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                  <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
+                  <YAxis stroke="#64748B" tick={{ fontSize: 11 }} width={32} />
+                  <Tooltip contentStyle={{ backgroundColor: "#0D1526", borderColor: "#1E293B", borderRadius: 12, color: "#E2E8F0" }} />
+                  <Area type="monotone" dataKey="grievances" stroke="#2DD4BF" fill="#14B8A6" fillOpacity={0.2} name="Grievances" isAnimationActive={false} />
+                  <Area type="monotone" dataKey="signals" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.14} name="Operational Signals" isAnimationActive={false} />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 

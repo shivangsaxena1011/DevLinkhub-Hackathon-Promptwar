@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
@@ -10,11 +11,11 @@ const config: Config = {
       },
       colors: {
         navy: {
-          950: "#070D19",
-          900: "#0D1526",
-          800: "#131E33",
-          700: "#1B2A47",
-          600: "#24375C",
+          950: "rgb(var(--navy-950) / <alpha-value>)",
+          900: "rgb(var(--navy-900) / <alpha-value>)",
+          800: "rgb(var(--navy-800) / <alpha-value>)",
+          700: "rgb(var(--navy-700) / <alpha-value>)",
+          600: "rgb(var(--navy-600) / <alpha-value>)",
         },
         tealpulse: {
           300: "#5EEAD4",

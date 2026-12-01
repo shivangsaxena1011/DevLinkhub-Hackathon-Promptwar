@@ -20,6 +20,8 @@ import {
   Briefcase,
   Radio,
   Compass,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { CommandOverview, RootCauseGraphResponse, UserSession } from "@/types";
@@ -103,8 +105,24 @@ const DEMO_ROLES = [
 
 export default function CivicPulseApp() {
   const [tab, setTab] = useState<TabKey>("command");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [tourStep, setTourStep] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("civic-pulse-theme") : null;
+    if (saved === "light" || saved === "dark") {
+      setTheme(saved);
+      document.documentElement.classList.toggle("dark", saved === "dark");
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    localStorage.setItem("civic-pulse-theme", next);
+  }
   const [district, setDistrict] = useState("BPL");
   const [block, setBlock] = useState("BPL-KLR");
   const [department, setDepartment] = useState("PHE");
@@ -303,7 +321,7 @@ export default function CivicPulseApp() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#070D19] text-slate-100 md:flex-row">
+    <div className="flex min-h-screen flex-col bg-navy-950 text-slate-900 dark:text-slate-100 md:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-tealpulse-500 focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-navy-950"
@@ -312,31 +330,39 @@ export default function CivicPulseApp() {
       </a>
 
       {/* Desktop Sidebar */}
-      <aside aria-label="Sidebar" className="hidden w-64 shrink-0 flex-col border-r border-slate-800/70 bg-[#0B1221] p-4 md:flex">
+      <aside aria-label="Sidebar" className="hidden w-64 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800/70 bg-navy-900 p-4 md:flex">
         {renderSidebarContent()}
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#0B1221]/95 px-4 py-3 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 bg-navy-900/95 px-4 py-3 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-800 bg-navy-900 text-slate-200"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-navy-950 text-slate-700 dark:text-slate-200"
           >
             <Menu className="h-5 w-5" />
           </button>
           <div>
-            <div className="text-sm font-bold tracking-tight text-slate-100">CIVIC PULSE</div>
+            <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">CIVIC PULSE</div>
             <div className="text-[11px] text-tealpulse-400">{activeNav.label}</div>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-lg border border-slate-800 bg-navy-900 px-2.5 py-1.5 text-[11px] text-slate-300">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-navy-950 text-slate-700 dark:text-slate-200"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
+          </button>
+          <span className="rounded-lg border border-slate-200 dark:border-slate-800 bg-navy-950 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-300">
             {user ? user.role : "Viewer"}
           </span>
-          <span aria-live="polite" className="flex items-center gap-1 rounded-lg border border-slate-800 bg-navy-900 px-2.5 py-1.5 text-[11px] text-tealpulse-300">
+          <span aria-live="polite" className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-navy-950 px-2.5 py-1.5 text-[11px] text-tealpulse-300">
             <Bell className="h-3.5 w-3.5" />
             {notifications.length}
           </span>
@@ -347,7 +373,7 @@ export default function CivicPulseApp() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div className="fixed inset-0 bg-black/65 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-slate-800 bg-[#0B1221] p-4">
+          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 dark:border-slate-800 bg-navy-900 p-4">
             {renderSidebarContent(() => setMobileMenuOpen(false))}
           </aside>
         </div>
@@ -356,7 +382,7 @@ export default function CivicPulseApp() {
       <main id="main-content" className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
         <div className="mx-auto max-w-7xl space-y-5">
           {/* Top Context & Filter Bar */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/70 bg-[#0B1221]/90 p-3.5 sm:p-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 dark:border-slate-800/70 bg-navy-900/95 p-3.5 sm:p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-base font-semibold text-slate-100 sm:text-lg">{activeNav.label}</h1>
@@ -390,11 +416,30 @@ export default function CivicPulseApp() {
                 </div>
                 <span
                   aria-live="polite"
-                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-800 bg-navy-950 px-3 text-xs text-tealpulse-300 md:inline-flex"
+                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-navy-950 px-3 text-xs text-tealpulse-300 md:inline-flex"
                 >
                   <Bell className="h-3.5 w-3.5" />
                   <span>{notifications.length} Alerts</span>
                 </span>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                  title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-navy-950 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-navy-800 md:inline-flex"
+                >
+                  {theme === "dark" ? (
+                    <>
+                      <Sun className="h-3.5 w-3.5 text-amber-400" />
+                      <span>Light</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="h-3.5 w-3.5 text-slate-700" />
+                      <span>Dark</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
 

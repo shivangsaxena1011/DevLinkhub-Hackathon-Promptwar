@@ -20,10 +20,24 @@ export const metadata: Metadata = {
     "Don't just resolve complaints. Eliminate the reasons they happen. Preventive service-failure intelligence platform for Madhya Pradesh (Synthetic Demonstration).",
 };
 
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('civic-pulse-theme');
+    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var useDark = saved ? saved === 'dark' : true;
+    document.documentElement.classList.toggle('dark', useDark);
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${jakarta.variable} ${jetbrains.variable}`}>
-      <body className="bg-[#070D19] font-sans text-slate-100 antialiased selection:bg-tealpulse-500/30">
+    <html lang="en" className={`dark ${jakarta.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="bg-navy-950 font-sans text-slate-900 dark:text-slate-100 antialiased selection:bg-tealpulse-500/30">
         {children}
       </body>
     </html>

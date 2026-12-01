@@ -20,7 +20,7 @@ export default function RootCauseGraph({ data, token, onRefresh }: Props) {
 
   const rfNodes = data.graph.nodes.map((n) => ({
     id: n.id,
-    position: n.position,
+    position: { x: n.position.x * 1.25, y: n.position.y * 1.15 },
     data: { label: String(n.data.label || n.id) },
     style: {
       background:
@@ -34,8 +34,15 @@ export default function RootCauseGraph({ data, token, onRefresh }: Props) {
       borderRadius: 10,
       fontSize: 12,
       padding: 10,
-      width: 240,
+      width: 230,
     },
+  }));
+
+  const rfEdges = data.graph.edges.map((e: any) => ({
+    ...e,
+    labelStyle: { fill: "#CBD5E1", fontSize: 10, fontWeight: 500 },
+    labelBgStyle: { fill: "#070D19", fillOpacity: 0.92 },
+    labelBgPadding: [4, 2] as [number, number],
   }));
 
   async function submitDecision(hypId: string, decision: "accepted" | "rejected" | "amended") {
@@ -76,10 +83,14 @@ export default function RootCauseGraph({ data, token, onRefresh }: Props) {
           <span className="badge-synthetic">REACT FLOW GRAPH</span>
         </div>
         <div className="h-80 w-full overflow-hidden rounded-lg border border-slate-800 bg-navy-950">
-          <ReactFlow nodes={rfNodes} edges={data.graph.edges} fitView>
+          <ReactFlow nodes={rfNodes} edges={rfEdges} fitView>
             <Background color="#1E293B" gap={18} />
             <Controls />
-            <MiniMap nodeColor="#14B8A6" maskColor="rgba(5,11,22,0.8)" />
+            <MiniMap
+              style={{ backgroundColor: "#070D19", border: "1px solid #1E293B" }}
+              nodeColor="#14B8A6"
+              maskColor="rgba(5,11,22,0.8)"
+            />
           </ReactFlow>
         </div>
       </div>
