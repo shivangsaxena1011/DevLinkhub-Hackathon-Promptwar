@@ -151,8 +151,10 @@ export default function WhatIfLab({
         <div className="panel-card space-y-4 p-5">
           <h3 className="text-base font-semibold text-slate-100">Configure Counterfactual Scenario</h3>
           <div>
-            <label className="text-xs text-slate-400">Intervention Package</label>
+            <label htmlFor="whatif-pkg" className="text-xs text-slate-400">Intervention Package</label>
             <select
+              id="whatif-pkg"
+              aria-label="Intervention Package"
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-700 bg-navy-950 px-3 py-2 text-xs text-slate-100"
@@ -165,8 +167,10 @@ export default function WhatIfLab({
             </select>
           </div>
           <div>
-            <label className="text-xs text-slate-400">Resource Intensity ({intensity.toFixed(1)}x)</label>
+            <label htmlFor="whatif-intensity" className="text-xs text-slate-400">Resource Intensity ({intensity.toFixed(1)}x)</label>
             <input
+              id="whatif-intensity"
+              aria-label="Resource Intensity"
               type="range"
               min="0.6"
               max="1.4"
@@ -177,8 +181,10 @@ export default function WhatIfLab({
             />
           </div>
           <div>
-            <label className="text-xs text-slate-400">Horizon ({horizon} days)</label>
+            <label htmlFor="whatif-horizon" className="text-xs text-slate-400">Horizon ({horizon} days)</label>
             <input
+              id="whatif-horizon"
+              aria-label="Simulation Horizon Days"
               type="range"
               min="7"
               max="28"

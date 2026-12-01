@@ -160,28 +160,36 @@ export default function CivicPulseApp() {
     const effectiveDistrict = district === "ALL" ? "BPL" : district;
     const effectiveDept = department === "ALL" ? "PHE" : department;
     try {
-      const [ov, rc, tw, fc, wi, ld, au, nt] = await Promise.all([
-        apiFetch<CommandOverview>(`/command/overview?district_code=${district}&department_code=${department}&days=${days}`, {}, token),
-        apiFetch<RootCauseGraphResponse>(`/root-cause/graph?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
-        apiFetch<any>(`/digital-twin/district/${effectiveDistrict}`, {}, token),
-        apiFetch<any>(`/forecast/complaint-debt?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
-        apiFetch<any>(`/what-if/compare?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
-        apiFetch<any[]>(`/ledger/interventions`, {}, token),
-        apiFetch<any[]>(`/audit/logs?limit=40`, {}, token),
-        apiFetch<any[]>(`/command/notifications`, {}, token),
-      ]);
-      setOverview(ov);
-      setRootCause(rc);
-      setTwinData(tw);
-      setForecastData(fc);
-      setWhatIfComp(wi);
-      setLedgerItems(ld);
-      setAuditLogs(au);
-      setNotifications(nt);
+      const basePromises: Promise<any>[] = [
+        apiFetch<CommandOverview>(`/command/overview?district_code=${district}&department_code=${department}&days=${days}`, {}, token).then(setOverview),
+        apiFetch<any[]>(`/command/notifications`, {}, token).then(setNotifications),
+      ];
+      if (tab === "root_cause") {
+        basePromises.push(
+          apiFetch<RootCauseGraphResponse>(`/root-cause/graph?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token).then(setRootCause)
+        );
+      } else if (tab === "digital_twin") {
+        basePromises.push(
+          apiFetch<any>(`/digital-twin/district/${effectiveDistrict}`, {}, token).then(setTwinData)
+        );
+      } else if (tab === "forecast") {
+        basePromises.push(
+          apiFetch<any>(`/forecast/complaint-debt?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token).then(setForecastData)
+        );
+      } else if (tab === "what_if") {
+        basePromises.push(
+          apiFetch<any>(`/what-if/compare?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token).then(setWhatIfComp)
+        );
+      } else if (tab === "ledger") {
+        basePromises.push(apiFetch<any[]>(`/ledger/interventions`, {}, token).then(setLedgerItems));
+      } else if (tab === "governance") {
+        basePromises.push(apiFetch<any[]>(`/audit/logs?limit=40`, {}, token).then(setAuditLogs));
+      }
+      await Promise.all(basePromises);
     } catch (err) {
       setLoadError((err as Error).message || "Unable to reach CIVIC PULSE API");
     }
-  }, [district, block, department, days, token]);
+  }, [tab, district, block, department, days, token]);
 
   useEffect(() => {
     loadAll();

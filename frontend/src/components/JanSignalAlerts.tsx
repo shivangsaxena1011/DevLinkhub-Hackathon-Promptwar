@@ -113,7 +113,7 @@ export default function JanSignalAlerts({
           </div>
           <p className="text-xs text-slate-400">Consent-based Hindi/English voice intake with automatic PII redaction & 30-day retention.</p>
           <div className="flex items-center gap-3 text-xs">
-            <select value={lang} onChange={(e) => setLang(e.target.value)} className="rounded-lg border border-slate-700 bg-navy-950 px-2.5 py-1.5">
+            <select aria-label="Voice signal language" value={lang} onChange={(e) => setLang(e.target.value)} className="rounded-lg border border-slate-700 bg-navy-950 px-2.5 py-1.5">
               <option value="hi">Hindi (हिन्दी)</option>
               <option value="en">English</option>
             </select>
@@ -123,6 +123,7 @@ export default function JanSignalAlerts({
             </label>
           </div>
           <textarea
+            aria-label="Voice signal transcript"
             rows={3}
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}

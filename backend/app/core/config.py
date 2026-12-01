@@ -1,4 +1,5 @@
 import os
+import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -9,8 +10,9 @@ APP_NAME = "CIVIC PULSE"
 APP_VERSION = "1.0.0"
 TAGLINE = "Don't just resolve complaints. Eliminate the reasons they happen."
 
-# Environment-driven secrets (override in .env for production)
-JWT_SECRET = os.getenv("CIVIC_PULSE_JWT_SECRET", "civic-pulse-local-dev-secret-change-in-prod-2026")
+# Environment-driven secrets (generate ephemeral secret in cloud if env var is omitted)
+_DEFAULT_DEV_SECRET = secrets.token_hex(32) if os.getenv("VERCEL") else "civic-pulse-local-dev-secret-2026"
+JWT_SECRET = os.getenv("CIVIC_PULSE_JWT_SECRET", _DEFAULT_DEV_SECRET)
 JWT_EXPIRY_HOURS = int(os.getenv("CIVIC_PULSE_JWT_EXPIRY_HOURS", "12"))
 
 # Database configuration: defaults to zero-setup local SQLite; supports PostgreSQL+PostGIS via DATABASE_URL

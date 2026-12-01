@@ -41,8 +41,27 @@ CIVIC PULSE shifts governance from *complaint handling* to **proactive failure p
 | **3. Service Failure Digital Twin** | Models physical & service dependencies (e.g., `33kV Feeder → Booster Pump → Overhead Tank → Wards & PHC`) to simulate multi-hop downstream failure cascades. |
 | **4. Complaint Debt Predictor** | Forecasts emerging complaint surges using time-validated lag features, feature attributions, data-quality scoring, and early-warning triggers. |
 | **5. What-If Intervention Lab** | Flagship counterfactual simulator comparing **Infrastructure Repair**, **Backup Deployment**, **Staff Augmentation**, **Schedule & SMS**, and **Combined Packages** with P10–P90 bounds and cost estimates. |
-| **6. 6-Agent AI Investigator** | Orchestrates 6 specialized agents (*Grievance Pattern, Operational Signal, Root Cause, Service Rules & SLA, Intervention Planner, Outcome Verification*) strictly grounded in database record IDs. |
+| **6. 8-Agent AI Investigation Room** | Orchestrates 8 specialized agents (*Grievance Pattern, Operational Signal, Root Cause, Service Rules & SLA, Intervention Planner, Outcome Verification, Geographic Intelligence, Economic Impact*) with cross-agent disagreement detection, facts vs. hypotheses separation, and 1-click **Export Brief**. |
 | **7. Intervention Impact Ledger** | Enforces human-in-the-loop Collector approval, tracks budgets/timelines, evaluates post-intervention outcomes via DiD against control blocks, and logs every action in an immutable **Audit Log**. |
+
+### Advanced Intelligence & Governance Capabilities (15 Integrated Features)
+
+1. **Cross-Department Domino Effect Detector** — Maps `ENERGY → PHE → HEALTH` and `ENERGY → FOOD` cascades with officer Validate/Reject review.
+2. **Silent Failure Detector** — Flags blocks with >=2 operational degradation signals and low complaint volume without assuming low complaints alone mean poor access.
+3. **Grievance Time Machine** — Baseline vs. recent period comparison with animated timeline replay.
+4. **Counterfactual Decision Engine** — Multi-scenario What-If comparison with P10–P90 uncertainty, positive/negative consequences, and **Bilingual Citizen SMS/WhatsApp Preview**.
+5. **Smart Resource Allocation Engine** — Optimizes technician & budget deployment under real constraints (`Risk-First`, `Cost-Efficiency`, `Balanced`) with officer approval.
+6. **Failure DNA Signature Engine** — Cosine-similarity matching against historical failure fingerprints with reusable solution recommendations.
+7. **8-Agent Government Investigation Room** — DB-persisted multi-agent reports with explicit disagreement detection.
+8. **Intervention Success Auditor** — Difference-in-Differences outcome verification against matched control areas (completion never auto-marks success).
+9. **Policy Impact Simulator** — Models SLA deadline, staffing %, and budget % changes with capacity-overload warnings.
+10. **Jan-Signal Voice Community Intelligence** — Consent-gated Hindi/English voice transcript intake with automatic PII redaction and 30-day retention.
+11. **Policy-to-Ground Reality Checker** — Compares official service charters against observed SLA compliance & flags outdated policies.
+12. **Prediction Confidence & Model Disagreement Engine** — Compares Signal-Aware Ridge vs. Moving-Average baseline and flags distribution shifts.
+13. **Early Warning Broadcast System** — Deduplicated severity alerts with Acknowledge / Escalate / Close workflow.
+14. **Privacy Guardian AI** — Live PII/LLM-leakage scanner, block-level aggregation, and privacy audit reporting.
+15. **Civic Learning Memory** — Searchable institutional knowledge base of verified root causes and measured outcomes.
+16. **Interactive Geo-Map, 60s Demo Tour, 5-Role RBAC Login Modal & Dark/Light Mode** — Toggleable Leaflet dark map, guided judge walkthrough, full login/sign-out modal, and responsive mobile drawer.
 
 ---
 

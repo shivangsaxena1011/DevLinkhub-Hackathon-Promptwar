@@ -21,14 +21,16 @@ export default function AIInvestigator({
 }) {
   const [dna, setDna] = useState<any>(null);
   const [memory, setMemory] = useState<any>(null);
+  const [subError, setSubError] = useState("");
 
   useEffect(() => {
+    setSubError("");
     apiFetch(`/failure-dna/match?district_code=${districtCode}&block_code=${blockCode}&department_code=${departmentCode}`)
       .then(setDna)
-      .catch(console.error);
+      .catch((e) => setSubError((e as Error).message));
     apiFetch(`/civic-memory?department_code=${departmentCode}`)
       .then(setMemory)
-      .catch(console.error);
+      .catch((e) => setSubError((e as Error).message));
   }, [districtCode, blockCode, departmentCode]);
 
   return (

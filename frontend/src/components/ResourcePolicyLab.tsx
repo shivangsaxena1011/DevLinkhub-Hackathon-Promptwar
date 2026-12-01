@@ -87,16 +87,16 @@ export default function ResourcePolicyLab({
 
         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-navy-950 p-3">
-            <label className="text-xs text-slate-400">Budget Cap: ₹{(budget / 100000).toFixed(1)}L</label>
-            <input type="range" min={300000} max={3000000} step={100000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="mt-1 w-full accent-tealpulse-500" />
+            <label htmlFor="res-budget" className="text-xs text-slate-400">Budget Cap: ₹{(budget / 100000).toFixed(1)}L</label>
+            <input id="res-budget" aria-label="Budget Cap" type="range" min={300000} max={3000000} step={100000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="mt-1 w-full accent-tealpulse-500" />
           </div>
           <div className="rounded-xl bg-navy-950 p-3">
-            <label className="text-xs text-slate-400">Technicians: {techs}</label>
-            <input type="range" min={4} max={24} step={2} value={techs} onChange={(e) => setTechs(Number(e.target.value))} className="mt-1 w-full accent-tealpulse-500" />
+            <label htmlFor="res-techs" className="text-xs text-slate-400">Technicians: {techs}</label>
+            <input id="res-techs" aria-label="Technician Pool" type="range" min={4} max={24} step={2} value={techs} onChange={(e) => setTechs(Number(e.target.value))} className="mt-1 w-full accent-tealpulse-500" />
           </div>
           <div className="rounded-xl bg-navy-950 p-3">
-            <label className="text-xs text-slate-400">Strategy</label>
-            <select value={strategy} onChange={(e) => setStrategy(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-navy-900 px-2.5 py-1.5 text-xs">
+            <label htmlFor="res-strategy" className="text-xs text-slate-400">Strategy</label>
+            <select id="res-strategy" aria-label="Allocation Strategy" value={strategy} onChange={(e) => setStrategy(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-navy-900 px-2.5 py-1.5 text-xs">
               <option value="risk_first">Risk-First (Peak Hotspots)</option>
               <option value="cost_efficiency">Cost-Efficiency (Broadest Reach)</option>
               <option value="balanced">Balanced Composite</option>
@@ -130,16 +130,16 @@ export default function ResourcePolicyLab({
           <h3 className="text-sm font-semibold text-slate-100 sm:text-base">Policy Impact Simulator</h3>
           <div className="grid grid-cols-3 gap-2 text-xs">
             <div>
-              <label className="text-slate-400">SLA ({newSla}d)</label>
-              <input type="range" min={2} max={10} value={newSla} onChange={(e) => setNewSla(Number(e.target.value))} className="w-full accent-tealpulse-500" />
+              <label htmlFor="pol-sla" className="text-slate-400">SLA ({newSla}d)</label>
+              <input id="pol-sla" aria-label="Target SLA Days" type="range" min={2} max={10} value={newSla} onChange={(e) => setNewSla(Number(e.target.value))} className="w-full accent-tealpulse-500" />
             </div>
             <div>
-              <label className="text-slate-400">Staff ({staffPct > 0 ? `+${staffPct}` : staffPct}%)</label>
-              <input type="range" min={-20} max={50} step={5} value={staffPct} onChange={(e) => setStaffPct(Number(e.target.value))} className="w-full accent-tealpulse-500" />
+              <label htmlFor="pol-staff" className="text-slate-400">Staff ({staffPct > 0 ? `+${staffPct}` : staffPct}%)</label>
+              <input id="pol-staff" aria-label="Staffing Change Percentage" type="range" min={-20} max={50} step={5} value={staffPct} onChange={(e) => setStaffPct(Number(e.target.value))} className="w-full accent-tealpulse-500" />
             </div>
             <div>
-              <label className="text-slate-400">Budget ({budgetPct > 0 ? `+${budgetPct}` : budgetPct}%)</label>
-              <input type="range" min={-20} max={50} step={5} value={budgetPct} onChange={(e) => setBudgetPct(Number(e.target.value))} className="w-full accent-tealpulse-500" />
+              <label htmlFor="pol-budget" className="text-slate-400">Budget ({budgetPct > 0 ? `+${budgetPct}` : budgetPct}%)</label>
+              <input id="pol-budget" aria-label="Budget Change Percentage" type="range" min={-20} max={50} step={5} value={budgetPct} onChange={(e) => setBudgetPct(Number(e.target.value))} className="w-full accent-tealpulse-500" />
             </div>
           </div>
           {policySim && (

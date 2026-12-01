@@ -23,18 +23,20 @@ export default function TimeMachineView({
   departmentCode: string;
 }) {
   const [data, setData] = useState<any>(null);
+  const [error, setError] = useState("");
   const [splitDays, setSplitDays] = useState(15);
   const [playIdx, setPlayIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
+    setError("");
     apiFetch(`/time-machine?district_code=${districtCode}&block_code=${blockCode}&department_code=${departmentCode}&split_days=${splitDays}`)
       .then((res) => {
         setData(res);
         setPlayIdx(null);
         setPlaying(false);
       })
-      .catch(console.error);
+      .catch((e) => setError((e as Error).message || "Failed to load Time Machine"));
   }, [districtCode, blockCode, departmentCode, splitDays]);
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export default function TimeMachineView({
     return () => clearInterval(id);
   }, [playing, data]);
 
+  if (error) return <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-300">{error}</div>;
   if (!data) return <div className="panel-card h-64 animate-pulse" />;
 
   const visibleTimeline = playIdx ? data.timeline.slice(0, playIdx) : data.timeline;
