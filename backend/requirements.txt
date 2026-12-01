@@ -1,22 +1,7 @@
-# Core Backend (Zero-setup local mode works with just these)
+# Core Backend (Zero-setup local & serverless mode)
 fastapi>=0.110.0
 uvicorn[standard]>=0.27.0
 pydantic>=2.6.0
 python-multipart>=0.0.9
 numpy>=1.26.0
-pandas>=2.1.0
-scikit-learn>=1.4.0
-scipy>=1.12.0
 httpx>=0.27.0
-
-# Optional Production PostgreSQL + PostGIS + SQLAlchemy Stack
-sqlalchemy>=2.0.28
-psycopg2-binary>=2.9.9
-geoalchemy2>=0.14.6
-alembic>=1.13.1
-
-# Optional Multilingual Transformer Embeddings (falls back cleanly to lightweight TF-IDF+SVD if omitted)
-# sentence-transformers>=2.6.0
-
-# Testing
-pytest>=8.1.0

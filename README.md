@@ -1,5 +1,9 @@
 # CIVIC PULSE
 
+**Live Deployed Demo:**
+- **Next.js Command Centre Frontend:** https://frontend-dun-delta-zzbb3bjpkv.vercel.app
+- **FastAPI Backend & OpenAPI Docs:** https://backend-beryl-pi.vercel.app/docs
+
 **Tagline:** *Don't just resolve complaints. Eliminate the reasons they happen.*  
 **Product:** Government Service Failure Intelligence, Root-Cause Discovery, and Preventive Intervention Platform (Madhya Pradesh Demonstration).
 
