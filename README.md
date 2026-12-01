@@ -61,7 +61,7 @@ CIVIC PULSE shifts governance from *complaint handling* to **proactive failure p
 13. **Early Warning Broadcast System** — Deduplicated severity alerts with Acknowledge / Escalate / Close workflow.
 14. **Privacy Guardian AI** — Live PII/LLM-leakage scanner, block-level aggregation, and privacy audit reporting.
 15. **Civic Learning Memory** — Searchable institutional knowledge base of verified root causes and measured outcomes.
-16. **Interactive Geo-Map, 60s Demo Tour, 5-Role RBAC Login Modal & Dark/Light Mode** — Toggleable Leaflet dark map, guided judge walkthrough, full login/sign-out modal, and responsive mobile drawer.
+16. **Animated Sign-In & Demo Sign-Up Gate, Leaflet Geo-Map, 60s Demo Tour & Dark/Light Mode** — Integrated entry screen with 1-click 5-role RBAC Sign-In, custom **Demo Sign-Up** (`POST /api/v1/auth/signup`), session persistence, toggleable Leaflet dark map, guided judge walkthrough, and responsive mobile drawer.
 
 ---
 
@@ -90,7 +90,7 @@ Officer Decision (Human-in-the-Loop) ──────────────�
 - **Web Application:** https://devlinkhub-hackathon-promptwar.vercel.app
 - **API & Swagger Docs:** https://backend-beryl-pi.vercel.app/docs
 
-### Demo Accounts (Password: `demo123` or use the one-click Role Switcher)
+### Demo Accounts (Password: `demo123` — or create a custom role via **Demo Sign Up** on the landing screen)
 | Username | Role | Key Permissions |
 | :--- | :--- | :--- |
 | `collector_bpl` | `collector` | Full read, hypothesis review, What-If promote, **Intervention Approval**, CSV import, Audit Log |
