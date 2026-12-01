@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   title: "CIVIC PULSE — Government Service Failure Intelligence",
   description:
     "Don't just resolve complaints. Eliminate the reasons they happen. Preventive service-failure intelligence platform for Madhya Pradesh (Synthetic Demonstration).",
+  icons: {
+    icon: "/logo-icon.png",
+  },
 };
 
 const themeInitScript = `

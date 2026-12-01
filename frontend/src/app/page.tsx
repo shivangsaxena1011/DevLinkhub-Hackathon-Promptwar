@@ -250,12 +250,16 @@ export default function CivicPulseApp() {
   const renderSidebarContent = (onSelect?: () => void) => (
     <>
       <div className="mb-6 flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-tealpulse-400 shadow-[0_0_10px_#2DD4BF]" />
-            <span className="text-base font-bold tracking-tight text-slate-100">CIVIC PULSE</span>
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/logo-icon.png"
+            alt="CIVIC PULSE logo"
+            className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-tealpulse-500/30 shadow-sm"
+          />
+          <div>
+            <div className="text-base font-bold tracking-tight text-slate-100">CIVIC PULSE</div>
+            <p className="text-[10px] text-slate-400">MP Service Failure Intelligence</p>
           </div>
-          <p className="mt-0.5 text-[11px] text-slate-400">MP Service Failure Intelligence</p>
         </div>
         {onSelect && (
           <button
@@ -381,6 +385,11 @@ export default function CivicPulseApp() {
           >
             <Menu className="h-5 w-5" />
           </button>
+          <img
+            src="/logo-icon.png"
+            alt="CIVIC PULSE logo"
+            className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-tealpulse-500/30"
+          />
           <div>
             <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">CIVIC PULSE</div>
             <div className="text-[11px] text-tealpulse-400">{activeNav.label}</div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Lock, User, ShieldCheck, LogIn } from "lucide-react";
+import { X, Lock, User, LogIn } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { UserSession } from "@/types";
 
@@ -93,9 +93,11 @@ export default function LoginModal({ open, onClose, onSuccess }: Props) {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-tealpulse-500/15 text-tealpulse-400">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+            <img
+              src="/logo-icon.png"
+              alt="CIVIC PULSE"
+              className="h-9 w-9 rounded-xl object-cover ring-1 ring-tealpulse-500/30"
+            />
             <div>
               <h2 id="login-modal-title" className="text-base font-semibold text-slate-100">
                 Sign In to CIVIC PULSE
