@@ -92,42 +92,58 @@ export default function WhatIfLab({
 
       {comparison && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {comparison.scenarios.map((s) => (
-            <div key={s.intervention_type} className="panel-card p-5">
-              <div className="text-xs font-mono uppercase text-tealpulse-400">{s.intervention_type}</div>
-              <h4 className="mt-1 text-sm font-semibold text-slate-100">{s.name}</h4>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded bg-navy-950 p-2.5">
-                  <div className="text-slate-400">Median Reduction</div>
-                  <div className="text-lg font-semibold text-tealpulse-400">
-                    -{s.summary_metrics.estimated_reduction_pct_p50}%
-                  </div>
-                </div>
-                <div className="rounded bg-navy-950 p-2.5">
-                  <div className="text-slate-400">Est. Cost (INR)</div>
-                  <div className="text-lg font-semibold text-slate-100">
-                    ₹{(s.estimated_cost_inr / 100000).toFixed(2)}L
-                  </div>
-                </div>
-              </div>
-              <div className="mt-3 text-xs text-slate-400">
-                P10–P90 prevented complaints:{" "}
-                <span className="font-mono text-slate-200">
-                  {s.summary_metrics.uncertainty_prevented_p10_to_p90[0]} –{" "}
-                  {s.summary_metrics.uncertainty_prevented_p10_to_p90[1]}
-                </span>
-              </div>
-              <button
-                onClick={() => {
-                  setSelectedType(s.intervention_type);
-                  setCustomResult(s);
-                }}
-                className="mt-3 w-full rounded-lg border border-tealpulse-500/40 bg-tealpulse-500/10 py-1.5 text-xs font-medium text-tealpulse-300 hover:bg-tealpulse-500/20"
+          {comparison.scenarios.map((s) => {
+            const labelMap: Record<string, string> = {
+              pump_repair: "Infrastructure Repair",
+              backup_deployment: "Backup Deployment",
+              combined_intervention: "Recommended Package",
+              temporary_staff: "Staff Augmentation",
+              schedule_communication: "Schedule & SMS",
+            };
+            const isSelected = selectedType === s.intervention_type;
+            return (
+              <div
+                key={s.intervention_type}
+                className={`panel-card p-4 sm:p-5 ${isSelected ? "ring-1 ring-tealpulse-400/50" : ""}`}
               >
-                Inspect & Configure
-              </button>
-            </div>
-          ))}
+                <div className="text-[11px] font-medium text-tealpulse-400">
+                  {labelMap[s.intervention_type] || s.intervention_type}
+                </div>
+                <h4 className="mt-1 text-sm font-semibold text-slate-100">{s.name}</h4>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-navy-950 p-2.5">
+                    <div className="text-slate-400">Median Reduction</div>
+                    <div className="text-lg font-semibold text-tealpulse-400">
+                      -{s.summary_metrics.estimated_reduction_pct_p50}%
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-navy-950 p-2.5">
+                    <div className="text-slate-400">Est. Cost (INR)</div>
+                    <div className="text-lg font-semibold text-slate-100">
+                      ₹{(s.estimated_cost_inr / 100000).toFixed(2)}L
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 text-xs text-slate-400">
+                  P10–P90 prevented complaints:{" "}
+                  <span className="font-mono text-slate-200">
+                    {s.summary_metrics.uncertainty_prevented_p10_to_p90[0]} –{" "}
+                    {s.summary_metrics.uncertainty_prevented_p10_to_p90[1]}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedType(s.intervention_type);
+                    setCustomResult(s);
+                  }}
+                  className="mt-3 min-h-[40px] w-full rounded-xl border border-tealpulse-500/40 bg-tealpulse-500/10 py-2 text-xs font-medium text-tealpulse-300 hover:bg-tealpulse-500/20"
+                >
+                  Inspect & Configure
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 

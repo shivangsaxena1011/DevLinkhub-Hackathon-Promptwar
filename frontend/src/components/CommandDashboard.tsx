@@ -10,6 +10,13 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import {
+  MessageSquareWarning,
+  Activity,
+  AlertTriangle,
+  ShieldCheck,
+  ArrowRight,
+} from "lucide-react";
 import type { CommandOverview } from "@/types";
 
 interface Props {
@@ -19,65 +26,110 @@ interface Props {
 
 export default function CommandDashboard({ overview, onSelectHotspot }: Props) {
   if (!overview) {
-    return <div className="p-6 text-slate-400">Loading Command Intelligence Centre...</div>;
+    return (
+      <div className="space-y-5 animate-pulse">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="panel-card h-28 bg-navy-900/60" />
+          ))}
+        </div>
+        <div className="panel-card h-72 bg-navy-900/60" />
+      </div>
+    );
   }
 
   const k = overview.kpis;
   const cards = [
-    { label: "Total Grievances (Synthetic)", value: k.total_grievances, sub: `${k.repeat_rate_pct}% repeat rate` },
-    { label: "Operational Signals Linked", value: k.operational_signals, sub: `${k.total_outage_hours}h cumulative downtime` },
-    { label: "SLA Violation Rate", value: `${k.sla_violation_rate_pct}%`, sub: `${k.pending_hypotheses} hypotheses awaiting review` },
-    { label: "PII Tokens Auto-Redacted", value: k.pii_redacted_tokens, sub: "Phone, Gov-ID, Email & Names scrubbed" },
+    {
+      label: "Grievances",
+      value: k.total_grievances,
+      sub: `${k.repeat_rate_pct}% repeat rate`,
+      icon: MessageSquareWarning,
+      accent: "text-tealpulse-400",
+    },
+    {
+      label: "Operational Signals",
+      value: k.operational_signals,
+      sub: `${k.total_outage_hours}h downtime`,
+      icon: Activity,
+      accent: "text-amber-400",
+    },
+    {
+      label: "SLA Breaches",
+      value: `${k.sla_violation_rate_pct}%`,
+      sub: `${k.pending_hypotheses} pending review`,
+      icon: AlertTriangle,
+      accent: "text-rose-400",
+    },
+    {
+      label: "PII Redacted",
+      value: k.pii_redacted_tokens,
+      sub: "Auto-scrubbed tokens",
+      icon: ShieldCheck,
+      accent: "text-emerald-400",
+    },
   ];
 
+  const riskBadgeClass = (tier: string) =>
+    tier === "CRITICAL"
+      ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+      : tier === "ELEVATED"
+      ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+      : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => (
-          <div key={c.label} className="panel-card p-5">
-            <div className="text-xs font-medium uppercase tracking-wider text-slate-400">{c.label}</div>
-            <div className="mt-2 text-3xl font-semibold text-tealpulse-400">{c.value}</div>
-            <div className="mt-1 text-xs text-slate-400">{c.sub}</div>
-          </div>
-        ))}
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {cards.map((c) => {
+          const Icon = c.icon;
+          return (
+            <div key={c.label} className="panel-card p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-400">{c.label}</span>
+                <Icon className={`h-4 w-4 ${c.accent}`} />
+              </div>
+              <div className="mt-2 text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">{c.value}</div>
+              <div className="mt-1 text-[11px] text-slate-400">{c.sub}</div>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="panel-card p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="panel-card p-4 sm:p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-semibold text-slate-100">Grievances vs. Operational Signals Trend</h3>
-              <p className="text-xs text-slate-400">Daily alignment across selected district and department filters</p>
+              <h2 className="text-sm font-semibold text-slate-100 sm:text-base">Grievances vs. Operational Signals</h2>
+              <p className="text-xs text-slate-400">Daily alignment across selected filters</p>
             </div>
-            <span className="badge-synthetic">SYNTHETIC DEMO</span>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-56 w-full sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={overview.historical_trends}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
                 <XAxis dataKey="date" stroke="#64748B" tick={{ fontSize: 11 }} />
-                <YAxis stroke="#64748B" tick={{ fontSize: 11 }} />
-                <Tooltip contentStyle={{ backgroundColor: "#081224", borderColor: "#1E293B", color: "#E2E8F0" }} />
-                <Area type="monotone" dataKey="grievances" stroke="#2DD4BF" fill="#14B8A6" fillOpacity={0.22} name="Grievances" />
+                <YAxis stroke="#64748B" tick={{ fontSize: 11 }} width={32} />
+                <Tooltip contentStyle={{ backgroundColor: "#0D1526", borderColor: "#1E293B", borderRadius: 12, color: "#E2E8F0" }} />
+                <Area type="monotone" dataKey="grievances" stroke="#2DD4BF" fill="#14B8A6" fillOpacity={0.2} name="Grievances" />
                 <Area type="monotone" dataKey="signals" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.14} name="Operational Signals" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="panel-card p-5">
-          <h3 className="text-base font-semibold text-slate-100">Departmental Service Reliability</h3>
-          <p className="mb-4 text-xs text-slate-400">Composite reliability index (100 = zero SLA/repeat stress)</p>
-          <div className="space-y-3">
+        <div className="panel-card p-4 sm:p-5">
+          <h2 className="text-sm font-semibold text-slate-100 sm:text-base">Service Reliability</h2>
+          <p className="mb-3 text-xs text-slate-400">Departmental health (100 = optimal)</p>
+          <div className="space-y-2.5">
             {overview.departmental_reliability.map((d) => (
-              <div key={d.code} className="rounded-lg border border-slate-800 bg-navy-950/70 p-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-slate-200">{d.code}</span>
+              <div key={d.code} className="rounded-xl border border-slate-800/70 bg-navy-950/70 p-3">
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="font-semibold text-slate-200">{d.code}</span>
                   <span className="font-mono text-tealpulse-400">{d.reliability_index}/100</span>
                 </div>
-                <div className="mt-1 text-xs text-slate-400">{d.service_domain}</div>
+                <div className="mt-0.5 text-[11px] text-slate-400">{d.service_domain}</div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                  <div className="h-full bg-tealpulse-500" style={{ width: `${d.reliability_index}%` }} />
+                  <div className="h-full rounded-full bg-tealpulse-500" style={{ width: `${d.reliability_index}%` }} />
                 </div>
               </div>
             ))}
@@ -85,14 +137,55 @@ export default function CommandDashboard({ overview, onSelectHotspot }: Props) {
         </div>
       </div>
 
-      <div className="panel-card p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-slate-100">Emerging Service Failure Hotspots (Aggregated Blocks)</h3>
-            <p className="text-xs text-slate-400">Privacy-preserving block aggregates; click a hotspot to inspect its Root-Cause Graph</p>
-          </div>
+      <div className="panel-card p-4 sm:p-5">
+        <div className="mb-4">
+          <h2 className="text-sm font-semibold text-slate-100 sm:text-base">Emerging Service Failure Hotspots</h2>
+          <p className="text-xs text-slate-400">Aggregated block view — tap any hotspot to inspect root causes</p>
         </div>
-        <div className="overflow-x-auto">
+
+        {/* Mobile Card View */}
+        <div className="space-y-3 md:hidden">
+          {overview.hotspots.map((h) => (
+            <div key={h.block_code} className="rounded-xl border border-slate-800/80 bg-navy-950/80 p-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold text-slate-100">
+                    {h.block_name}, {h.district_name}
+                  </div>
+                  <div className="text-[11px] text-slate-400">{h.ward_cluster}</div>
+                </div>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${riskBadgeClass(h.risk_tier)}`}>
+                  {h.risk_tier} · {h.risk_score}
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg bg-navy-900 p-2">
+                  <div className="text-[10px] text-slate-400">Grievances</div>
+                  <div className="font-mono font-semibold text-slate-100">{h.grievance_count}</div>
+                </div>
+                <div className="rounded-lg bg-navy-900 p-2">
+                  <div className="text-[10px] text-slate-400">Signals</div>
+                  <div className="font-mono font-semibold text-slate-100">{h.signal_count}</div>
+                </div>
+                <div className="rounded-lg bg-navy-900 p-2">
+                  <div className="text-[10px] text-slate-400">SLA Breach</div>
+                  <div className="font-mono font-semibold text-slate-100">{h.sla_violations}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectHotspot(h.district_code, h.block_code)}
+                className="mt-3 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-tealpulse-500/40 bg-tealpulse-500/10 text-xs font-medium text-tealpulse-300 hover:bg-tealpulse-500/20"
+              >
+                <span>Investigate Root Cause</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
@@ -111,21 +204,13 @@ export default function CommandDashboard({ overview, onSelectHotspot }: Props) {
                     <div className="font-medium text-slate-100">
                       {h.block_name}, {h.district_name}
                       {h.is_control_area ? (
-                        <span className="ml-2 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">CONTROL AREA</span>
+                        <span className="ml-2 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">CONTROL</span>
                       ) : null}
                     </div>
                     <div className="text-xs text-slate-400">{h.ward_cluster}</div>
                   </td>
                   <td className="py-3 pr-4">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        h.risk_tier === "CRITICAL"
-                          ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
-                          : h.risk_tier === "ELEVATED"
-                          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                          : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                      }`}
-                    >
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${riskBadgeClass(h.risk_tier)}`}>
                       {h.risk_tier} ({h.risk_score})
                     </span>
                   </td>
@@ -134,10 +219,12 @@ export default function CommandDashboard({ overview, onSelectHotspot }: Props) {
                   <td className="py-3 pr-4 text-right font-mono">{h.sla_violations}</td>
                   <td className="py-3 text-right">
                     <button
+                      type="button"
                       onClick={() => onSelectHotspot(h.district_code, h.block_code)}
-                      className="rounded-lg border border-tealpulse-500/40 bg-tealpulse-500/10 px-3 py-1 text-xs font-medium text-tealpulse-300 hover:bg-tealpulse-500/20"
+                      className="inline-flex items-center gap-1 rounded-xl border border-tealpulse-500/40 bg-tealpulse-500/10 px-3 py-1.5 text-xs font-medium text-tealpulse-300 hover:bg-tealpulse-500/20"
                     >
-                      Investigate
+                      <span>Investigate</span>
+                      <ArrowRight className="h-3 w-3" />
                     </button>
                   </td>
                 </tr>

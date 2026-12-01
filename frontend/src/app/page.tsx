@@ -1,6 +1,22 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import {
+  LayoutDashboard,
+  GitBranch,
+  Network,
+  TrendingUp,
+  Sliders,
+  Bot,
+  ClipboardCheck,
+  ShieldCheck,
+  Bell,
+  Search,
+  Menu,
+  X,
+  UserCheck,
+  RefreshCw,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { CommandOverview, RootCauseGraphResponse, UserSession } from "@/types";
 import CommandDashboard from "@/components/CommandDashboard";
@@ -22,36 +38,51 @@ type TabKey =
   | "ledger"
   | "governance";
 
-const NAV_ITEMS: { key: TabKey; label: string }[] = [
-  { key: "command", label: "Command Centre" },
-  { key: "root_cause", label: "Root-Cause Graph" },
-  { key: "digital_twin", label: "Digital Twin" },
-  { key: "forecast", label: "Complaint Debt" },
-  { key: "what_if", label: "What-If Lab" },
-  { key: "investigator", label: "AI Investigator" },
-  { key: "ledger", label: "Impact Ledger" },
-  { key: "governance", label: "CSV & Audit Log" },
+interface NavItem {
+  key: TabKey;
+  label: string;
+  group: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { key: "command", label: "Overview", group: "Monitor", icon: LayoutDashboard },
+  { key: "forecast", label: "Complaint Debt", group: "Monitor", icon: TrendingUp },
+  { key: "root_cause", label: "Root-Cause Graph", group: "Investigate", icon: GitBranch },
+  { key: "digital_twin", label: "Digital Twin", group: "Investigate", icon: Network },
+  { key: "investigator", label: "AI Investigator", group: "Investigate", icon: Bot },
+  { key: "what_if", label: "What-If Lab", group: "Act & Verify", icon: Sliders },
+  { key: "ledger", label: "Impact Ledger", group: "Act & Verify", icon: ClipboardCheck },
+  { key: "governance", label: "CSV & Audit Log", group: "Governance", icon: ShieldCheck },
 ];
 
 const DISTRICT_BLOCKS: Record<string, { code: string; label: string }[]> = {
   ALL: [
     { code: "BPL-KLR", label: "Kolar Road (BPL-KLR)" },
-    { code: "BPL-ARE", label: "Arera Colony Control (BPL-ARE)" },
+    { code: "BPL-ARE", label: "Arera Colony (Control)" },
     { code: "IND-RAU", label: "Rau (IND-RAU)" },
     { code: "GWL-MOR", label: "Morar (GWL-MOR)" },
     { code: "JBP-RNJ", label: "Ranjhi (JBP-RNJ)" },
   ],
   BPL: [
     { code: "BPL-KLR", label: "Kolar Road (BPL-KLR)" },
-    { code: "BPL-ARE", label: "Arera Colony Control (BPL-ARE)" },
+    { code: "BPL-ARE", label: "Arera Colony (Control)" },
   ],
   IND: [{ code: "IND-RAU", label: "Rau (IND-RAU)" }],
   GWL: [{ code: "GWL-MOR", label: "Morar (GWL-MOR)" }],
   JBP: [{ code: "JBP-RNJ", label: "Ranjhi (JBP-RNJ)" }],
 };
 
+const DEMO_ROLES = [
+  { username: "collector_bpl", label: "Collector" },
+  { username: "phe_officer", label: "PHE Officer" },
+  { username: "field_eng_klr", label: "Engineer" },
+  { username: "gov_auditor", label: "Auditor" },
+];
+
 export default function CivicPulseApp() {
   const [tab, setTab] = useState<TabKey>("command");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [district, setDistrict] = useState("BPL");
   const [block, setBlock] = useState("BPL-KLR");
   const [department, setDepartment] = useState("PHE");
@@ -61,6 +92,7 @@ export default function CivicPulseApp() {
 
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSession | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<CommandOverview | null>(null);
   const [rootCause, setRootCause] = useState<RootCauseGraphResponse | null>(null);
@@ -74,30 +106,35 @@ export default function CivicPulseApp() {
   const [notifications, setNotifications] = useState<any[]>([]);
 
   const loadAll = useCallback(async () => {
+    setLoadError(null);
     const effectiveDistrict = district === "ALL" ? "BPL" : district;
     const effectiveDept = department === "ALL" ? "PHE" : department;
-    const [ov, rc, tw, fc, wi, ld, au, nt] = await Promise.all([
-      apiFetch<CommandOverview>(`/command/overview?district_code=${district}&department_code=${department}&days=${days}`, {}, token),
-      apiFetch<RootCauseGraphResponse>(`/root-cause/graph?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
-      apiFetch<any>(`/digital-twin/district/${effectiveDistrict}`, {}, token),
-      apiFetch<any>(`/forecast/complaint-debt?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
-      apiFetch<any>(`/what-if/compare?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
-      apiFetch<any[]>(`/ledger/interventions`, {}, token),
-      apiFetch<any[]>(`/audit/logs?limit=40`, {}, token),
-      apiFetch<any[]>(`/command/notifications`, {}, token),
-    ]);
-    setOverview(ov);
-    setRootCause(rc);
-    setTwinData(tw);
-    setForecastData(fc);
-    setWhatIfComp(wi);
-    setLedgerItems(ld);
-    setAuditLogs(au);
-    setNotifications(nt);
+    try {
+      const [ov, rc, tw, fc, wi, ld, au, nt] = await Promise.all([
+        apiFetch<CommandOverview>(`/command/overview?district_code=${district}&department_code=${department}&days=${days}`, {}, token),
+        apiFetch<RootCauseGraphResponse>(`/root-cause/graph?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
+        apiFetch<any>(`/digital-twin/district/${effectiveDistrict}`, {}, token),
+        apiFetch<any>(`/forecast/complaint-debt?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
+        apiFetch<any>(`/what-if/compare?district_code=${effectiveDistrict}&block_code=${block}&department_code=${effectiveDept}`, {}, token),
+        apiFetch<any[]>(`/ledger/interventions`, {}, token),
+        apiFetch<any[]>(`/audit/logs?limit=40`, {}, token),
+        apiFetch<any[]>(`/command/notifications`, {}, token),
+      ]);
+      setOverview(ov);
+      setRootCause(rc);
+      setTwinData(tw);
+      setForecastData(fc);
+      setWhatIfComp(wi);
+      setLedgerItems(ld);
+      setAuditLogs(au);
+      setNotifications(nt);
+    } catch (err) {
+      setLoadError((err as Error).message || "Unable to reach CIVIC PULSE API");
+    }
   }, [district, block, department, days, token]);
 
   useEffect(() => {
-    loadAll().catch(console.error);
+    loadAll();
   }, [loadAll]);
 
   async function signInAs(username: string) {
@@ -140,8 +177,99 @@ export default function CivicPulseApp() {
     }
   }
 
+  const activeNav = NAV_ITEMS.find((n) => n.key === tab) || NAV_ITEMS[0];
+  const groups = ["Monitor", "Investigate", "Act & Verify", "Governance"];
+
+  const renderSidebarContent = (onSelect?: () => void) => (
+    <>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-tealpulse-400 shadow-[0_0_10px_#2DD4BF]" />
+            <span className="text-base font-bold tracking-tight text-slate-100">CIVIC PULSE</span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-400">MP Service Failure Intelligence</p>
+        </div>
+        {onSelect && (
+          <button
+            type="button"
+            onClick={onSelect}
+            aria-label="Close navigation menu"
+            className="rounded-lg p-2 text-slate-400 hover:bg-navy-800 hover:text-slate-100 md:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      <nav aria-label="Primary navigation" className="flex-1 space-y-5 overflow-y-auto">
+        {groups.map((grp) => (
+          <div key={grp}>
+            <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              {grp}
+            </div>
+            <div className="space-y-0.5">
+              {NAV_ITEMS.filter((i) => i.group === grp).map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.key);
+                      onSelect?.();
+                    }}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400 ${
+                      active
+                        ? "bg-tealpulse-500/12 text-tealpulse-300 ring-1 ring-tealpulse-500/30"
+                        : "text-slate-300 hover:bg-navy-800/70 hover:text-slate-100"
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-tealpulse-400" : "text-slate-400"}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="mt-4 rounded-xl border border-slate-800/80 bg-navy-950/90 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+          <UserCheck className="h-3.5 w-3.5 text-tealpulse-400" />
+          <span>Role Switcher</span>
+        </div>
+        <div className="mt-1 truncate text-[11px] text-slate-400" aria-live="polite">
+          {user ? `${user.full_name} · ${user.role}` : "Read-Only Viewer"}
+        </div>
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+          {DEMO_ROLES.map((r) => {
+            const isCurrent = user?.role === r.username.split("_")[0] || (r.username === "gov_auditor" && user?.role === "auditor");
+            return (
+              <button
+                key={r.username}
+                type="button"
+                onClick={() => signInAs(r.username)}
+                className={`min-h-[34px] rounded-lg px-2 py-1.5 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400 ${
+                  isCurrent
+                    ? "bg-tealpulse-500 text-navy-950 font-semibold"
+                    : "bg-navy-800 text-slate-200 hover:bg-navy-700"
+                }`}
+              >
+                {r.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+
   return (
-    <div className="flex min-h-screen flex-col bg-navy-950 text-slate-100 md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#070D19] text-slate-100 md:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-tealpulse-500 focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-navy-950"
@@ -149,182 +277,203 @@ export default function CivicPulseApp() {
         Skip to main content
       </a>
 
-      <aside aria-label="Sidebar" className="hidden w-64 flex-col border-r border-slate-800/80 bg-navy-900 p-4 md:flex">
-        <div className="mb-6">
-          <div className="text-lg font-bold tracking-wide text-tealpulse-400">CIVIC PULSE</div>
-          <div className="text-[11px] text-slate-400">Madhya Pradesh Service Failure Intelligence</div>
-        </div>
-        <nav aria-label="Primary navigation" className="flex-1 space-y-1">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              aria-current={tab === item.key ? "page" : undefined}
-              className={`w-full rounded-lg px-3 py-2 text-left text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400 ${
-                tab === item.key
-                  ? "bg-tealpulse-500/15 text-tealpulse-300 border border-tealpulse-500/30"
-                  : "text-slate-300 hover:bg-navy-800"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-4 rounded-lg border border-slate-800 bg-navy-950 p-3 text-[11px]">
-          <div className="font-semibold text-slate-300">Demo Role Switcher</div>
-          <div className="mt-1 text-slate-400" aria-live="polite">
-            {user ? `${user.full_name} (${user.role})` : "Read-Only Viewer"}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => signInAs("collector_bpl")} className="rounded bg-tealpulse-600 px-2 py-1 text-[10px] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400">Collector</button>
-            <button type="button" onClick={() => signInAs("phe_officer")} className="rounded bg-navy-800 px-2 py-1 text-[10px] text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400">PHE Officer</button>
-            <button type="button" onClick={() => signInAs("field_eng_klr")} className="rounded bg-navy-800 px-2 py-1 text-[10px] text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400">Engineer</button>
-            <button type="button" onClick={() => signInAs("gov_auditor")} className="rounded bg-navy-800 px-2 py-1 text-[10px] text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400">Auditor</button>
-          </div>
-        </div>
+      {/* Desktop Sidebar */}
+      <aside aria-label="Sidebar" className="hidden w-64 shrink-0 flex-col border-r border-slate-800/70 bg-[#0B1221] p-4 md:flex">
+        {renderSidebarContent()}
       </aside>
 
-      <div className="border-b border-slate-800/80 bg-navy-900 p-3 md:hidden">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-bold tracking-wide text-tealpulse-400">CIVIC PULSE</span>
-          <span className="text-[11px] text-slate-400">{user ? user.role : "Viewer"}</span>
+      {/* Mobile Top Bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#0B1221]/95 px-4 py-3 backdrop-blur-md md:hidden">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-800 bg-navy-900 text-slate-200"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div>
+            <div className="text-sm font-bold tracking-tight text-slate-100">CIVIC PULSE</div>
+            <div className="text-[11px] text-tealpulse-400">{activeNav.label}</div>
+          </div>
         </div>
-        <nav aria-label="Mobile navigation" className="flex gap-1.5 overflow-x-auto pb-1">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              aria-current={tab === item.key ? "page" : undefined}
-              className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400 ${
-                tab === item.key
-                  ? "bg-tealpulse-500/20 text-tealpulse-300 border border-tealpulse-500/40"
-                  : "bg-navy-950 text-slate-300"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      <main id="main-content" className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="mb-4 rounded-lg border border-tealpulse-500/30 bg-tealpulse-500/10 px-4 py-2 text-xs text-tealpulse-200">
-          <strong>SYNTHETIC DEMONSTRATION:</strong> All Madhya Pradesh district data, asset states, forecasts, and What-If simulations are clearly labelled synthetic records — not connected to live government infrastructure.
+        <div className="flex items-center gap-2">
+          <span className="rounded-lg border border-slate-800 bg-navy-900 px-2.5 py-1.5 text-[11px] text-slate-300">
+            {user ? user.role : "Viewer"}
+          </span>
+          <span aria-live="polite" className="flex items-center gap-1 rounded-lg border border-slate-800 bg-navy-900 px-2.5 py-1.5 text-[11px] text-tealpulse-300">
+            <Bell className="h-3.5 w-3.5" />
+            {notifications.length}
+          </span>
         </div>
+      </header>
 
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter by district"
-              value={district}
-              onChange={(e) => {
-                const nextDist = e.target.value;
-                setDistrict(nextDist);
-                const blocks = DISTRICT_BLOCKS[nextDist] || DISTRICT_BLOCKS.BPL;
-                setBlock(blocks[0].code);
+      {/* Mobile Slide-over Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+          <div className="fixed inset-0 bg-black/65 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-slate-800 bg-[#0B1221] p-4">
+            {renderSidebarContent(() => setMobileMenuOpen(false))}
+          </aside>
+        </div>
+      )}
+
+      <main id="main-content" className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mx-auto max-w-7xl space-y-5">
+          {/* Top Context & Filter Bar */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/70 bg-[#0B1221]/90 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-base font-semibold text-slate-100 sm:text-lg">{activeNav.label}</h1>
+                <span className="badge-synthetic">Synthetic MP Demo</span>
+              </div>
+
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    aria-label="Global search across grievances, assets, and hypotheses"
+                    value={searchQuery}
+                    onChange={(e) => handleSearch(e.target.value)}
+                    placeholder="Search pump, Kolar, पानी..."
+                    className="h-9 w-full rounded-xl border border-slate-700/80 bg-navy-950 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
+                  />
+                </div>
+                <span
+                  aria-live="polite"
+                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-800 bg-navy-950 px-3 text-xs text-tealpulse-300 md:inline-flex"
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  <span>{notifications.length} Alerts</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <select
+                aria-label="Filter by district"
+                value={district}
+                onChange={(e) => {
+                  const nextDist = e.target.value;
+                  setDistrict(nextDist);
+                  const blocks = DISTRICT_BLOCKS[nextDist] || DISTRICT_BLOCKS.BPL;
+                  setBlock(blocks[0].code);
+                }}
+                className="h-9 rounded-xl border border-slate-700/80 bg-navy-950 px-3 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
+              >
+                <option value="ALL">All MP Districts</option>
+                <option value="BPL">Bhopal (BPL)</option>
+                <option value="IND">Indore (IND)</option>
+                <option value="GWL">Gwalior (GWL)</option>
+                <option value="JBP">Jabalpur (JBP)</option>
+              </select>
+              <select
+                aria-label="Filter by block"
+                value={block}
+                onChange={(e) => setBlock(e.target.value)}
+                className="h-9 rounded-xl border border-slate-700/80 bg-navy-950 px-3 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
+              >
+                {(DISTRICT_BLOCKS[district] || DISTRICT_BLOCKS.BPL).map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter by department"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="h-9 rounded-xl border border-slate-700/80 bg-navy-950 px-3 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
+              >
+                <option value="ALL">All Departments</option>
+                <option value="PHE">PHE (Water)</option>
+                <option value="ENERGY">MP Power</option>
+                <option value="HEALTH">Public Health</option>
+                <option value="FOOD">Food & PDS</option>
+              </select>
+              <select
+                aria-label="Filter by time range"
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+                className="h-9 rounded-xl border border-slate-700/80 bg-navy-950 px-3 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
+              >
+                <option value={14}>Last 14 Days</option>
+                <option value={30}>Last 30 Days</option>
+                <option value={45}>Last 45 Days</option>
+              </select>
+            </div>
+          </div>
+
+          {loadError && (
+            <div className="flex items-center justify-between rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={loadAll}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/20 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/30"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Retry
+              </button>
+            </div>
+          )}
+
+          {searchResults && (
+            <div className="panel-card p-4 text-xs" aria-live="polite">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-tealpulse-400">
+                  Matches for &ldquo;{searchResults.query}&rdquo;
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSearchResults(null);
+                  }}
+                  className="text-slate-400 hover:text-slate-200"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <div className="rounded-lg bg-navy-950 px-3 py-2">Hypotheses: {searchResults.hypotheses.length}</div>
+                <div className="rounded-lg bg-navy-950 px-3 py-2">Assets: {searchResults.assets.length}</div>
+                <div className="rounded-lg bg-navy-950 px-3 py-2">Grievances: {searchResults.grievances.length}</div>
+              </div>
+            </div>
+          )}
+
+          {tab === "command" && (
+            <CommandDashboard
+              overview={overview}
+              onSelectHotspot={(d, b) => {
+                setDistrict(d);
+                setBlock(b);
+                setTab("root_cause");
               }}
-              className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
-            >
-              <option value="ALL">All MP Demo Districts</option>
-              <option value="BPL">Bhopal (BPL)</option>
-              <option value="IND">Indore (IND)</option>
-              <option value="GWL">Gwalior (GWL)</option>
-              <option value="JBP">Jabalpur (JBP)</option>
-            </select>
-            <select
-              aria-label="Filter by block"
-              value={block}
-              onChange={(e) => setBlock(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
-            >
-              {(DISTRICT_BLOCKS[district] || DISTRICT_BLOCKS.BPL).map((b) => (
-                <option key={b.code} value={b.code}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter by department"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
-            >
-              <option value="ALL">All Departments</option>
-              <option value="PHE">PHE (Water Supply)</option>
-              <option value="ENERGY">MP Power (Energy)</option>
-              <option value="HEALTH">Public Health</option>
-              <option value="FOOD">Food & PDS</option>
-            </select>
-            <select
-              aria-label="Filter by time range"
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
-            >
-              <option value={14}>Last 14 Days</option>
-              <option value={30}>Last 30 Days</option>
-              <option value={45}>Last 45 Days</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="search"
-              aria-label="Global search across grievances, assets, and hypotheses"
-              value={searchQuery}
-              onChange={(e) => handleSearch(e.target.value)}
-              placeholder="Global search (pump, Kolar, पानी)..."
-              className="w-56 rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealpulse-400"
             />
-            <span aria-live="polite" className="rounded-lg border border-slate-700 bg-navy-900 px-2.5 py-1.5 text-xs text-tealpulse-300">
-              Alerts: {notifications.length}
-            </span>
-          </div>
-        </header>
-
-        {searchResults && (
-          <div className="mb-6 panel-card p-4 text-xs">
-            <div className="font-semibold text-tealpulse-400">
-              Search Results for &ldquo;{searchResults.query}&rdquo;
-            </div>
-            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>Hypotheses: {searchResults.hypotheses.length}</div>
-              <div>Assets: {searchResults.assets.length}</div>
-              <div>Grievances: {searchResults.grievances.length}</div>
-            </div>
-          </div>
-        )}
-
-        {tab === "command" && (
-          <CommandDashboard
-            overview={overview}
-            onSelectHotspot={(d, b) => {
-              setDistrict(d);
-              setBlock(b);
-              setTab("root_cause");
-            }}
-          />
-        )}
-        {tab === "root_cause" && <RootCauseGraph data={rootCause} token={token} onRefresh={loadAll} />}
-        {tab === "digital_twin" && <DigitalTwinMap districtCode={district === "ALL" ? "BPL" : district} twinData={twinData} />}
-        {tab === "forecast" && <ComplaintDebtForecast data={forecastData} />}
-        {tab === "what_if" && (
-          <WhatIfLab
-            districtCode={district === "ALL" ? "BPL" : district}
-            blockCode={block}
-            departmentCode={department === "ALL" ? "PHE" : department}
-            comparison={whatIfComp}
-            token={token}
-            onPromoted={() => {
-              loadAll();
-              setTab("ledger");
-            }}
-          />
-        )}
-        {tab === "investigator" && <AIInvestigator data={investigatorData} onRun={runInvestigator} loading={investigatorLoading} />}
-        {tab === "ledger" && <InterventionLedger items={ledgerItems} token={token} onRefresh={loadAll} />}
-        {tab === "governance" && <DataAndAudit auditLogs={auditLogs} token={token} onImported={loadAll} />}
+          )}
+          {tab === "root_cause" && <RootCauseGraph data={rootCause} token={token} onRefresh={loadAll} />}
+          {tab === "digital_twin" && <DigitalTwinMap districtCode={district === "ALL" ? "BPL" : district} twinData={twinData} />}
+          {tab === "forecast" && <ComplaintDebtForecast data={forecastData} />}
+          {tab === "what_if" && (
+            <WhatIfLab
+              districtCode={district === "ALL" ? "BPL" : district}
+              blockCode={block}
+              departmentCode={department === "ALL" ? "PHE" : department}
+              comparison={whatIfComp}
+              token={token}
+              onPromoted={() => {
+                loadAll();
+                setTab("ledger");
+              }}
+            />
+          )}
+          {tab === "investigator" && <AIInvestigator data={investigatorData} onRun={runInvestigator} loading={investigatorLoading} />}
+          {tab === "ledger" && <InterventionLedger items={ledgerItems} token={token} onRefresh={loadAll} />}
+          {tab === "governance" && <DataAndAudit auditLogs={auditLogs} token={token} onImported={loadAll} />}
+        </div>
       </main>
     </div>
   );
